@@ -358,6 +358,7 @@ extern int gauge_dev_set_info(
 	struct gauge_device *gauge_dev, enum gauge_info ginfo, int value);
 extern int gauge_dev_get_info(
 	struct gauge_device *gauge_dev, enum gauge_info ginfo, int *value);
-
+extern int gauge_dev_notify_event(
+	struct gauge_device *gauge_dev, enum gauge_event evt, int value);
 #endif
 
