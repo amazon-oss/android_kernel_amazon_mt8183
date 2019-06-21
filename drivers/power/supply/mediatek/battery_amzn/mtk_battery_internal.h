@@ -905,6 +905,7 @@ struct mtk_battery {
 	bool is_nafg_broken;
 
 	/* battery temperature table */
+	int enable_tmp_intr_suspend;
 	struct battery_temperature_table rbat;
 
 	struct fgd_cmd_param_t_custom fg_data;

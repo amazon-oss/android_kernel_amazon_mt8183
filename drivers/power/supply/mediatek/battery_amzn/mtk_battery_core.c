@@ -1124,6 +1124,14 @@ void fg_custom_init_from_dts(struct platform_device *dev)
 		bm_err("Get COM_R_FG_VALUE failed\n");
 	}
 
+	if (!of_property_read_u32(np, "enable_tmp_intr_suspend", &val)) {
+		gm.enable_tmp_intr_suspend = (int)val;
+		bm_debug("Get enable_tmp_intr_suspend: %d\n",
+			 gm.enable_tmp_intr_suspend);
+	} else {
+		bm_err("Get enable_tmp_intr_suspend failed\n");
+	}
+
 	if (ACTIVE_TABLE == 0) {
 		if (!of_property_read_u32(np, "TEMPERATURE_T0", &val)) {
 			fg_table_cust_data.fg_profile[0].temperature = (int)val;

@@ -4301,13 +4301,22 @@ void battery_shutdown(struct platform_device *dev)
 
 static int battery_suspend(struct platform_device *dev, pm_message_t state)
 {
-	bm_err("******** %s!! iavg=%d ***GM3 disable:%d %d %d %d***\n",
+	bm_err("******** %s!! iavg=%d ***GM3 disable:%d %d %d %d tmp_intr:%d***\n",
 		__func__,
 		gm.hw_status.iavg_intr_flag,
 		gm.disableGM30,
 		fg_cust_data.disable_nafg,
 		gm.ntc_disable_nafg,
-		gm.cmd_disable_nafg);
+		gm.cmd_disable_nafg,
+		gm.enable_tmp_intr_suspend);
+
+	if (gm.enable_tmp_intr_suspend == 0) {
+		gauge_enable_interrupt(FG_RG_INT_EN_BAT_TEMP_H, 0);
+		gauge_enable_interrupt(FG_RG_INT_EN_BAT_TEMP_L, 0);
+		enable_bat_temp_det(0);
+	}
+
+
 	if (gauge_get_hw_version() >= GAUGE_HW_V2000
 		&& gm.hw_status.iavg_intr_flag == 1) {
 		gauge_enable_interrupt(FG_IAVG_H_NO, 0);
@@ -4341,6 +4350,13 @@ static int battery_resume(struct platform_device *dev)
 
 	bat_metrics_resume();
 	fg_update_sw_iavg();
+
+	if (gm.enable_tmp_intr_suspend == 0) {
+		gauge_enable_interrupt(FG_RG_INT_EN_BAT_TEMP_H, 1);
+		gauge_enable_interrupt(FG_RG_INT_EN_BAT_TEMP_L, 1);
+		enable_bat_temp_det(1);
+	}
+
 	return 0;
 }
 
