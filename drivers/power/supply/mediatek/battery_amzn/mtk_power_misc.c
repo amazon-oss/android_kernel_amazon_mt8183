@@ -191,7 +191,7 @@ int set_shutdown_cond(int shutdown_cond)
 		mutex_lock(&sdc.lock);
 		sdc.shutdown_status.is_overheat = true;
 		mutex_unlock(&sdc.lock);
-		mutex_trylock(&system_transition_mutex);
+		mutex_lock(&system_transition_mutex);
 		kernel_power_off();
 		mutex_unlock(&system_transition_mutex);
 		break;
@@ -329,7 +329,7 @@ static int shutdown_event_handler(struct shutdown_controller *sdd)
 				bat_metrics_critical_shutdown();
 				bm_err("soc zero shutdown\n");
 				mutex_unlock(&sdd->lock);
-				mutex_trylock(&system_transition_mutex);
+				mutex_lock(&system_transition_mutex);
 				kernel_power_off();
 				mutex_unlock(&system_transition_mutex);
 				return next_waketime(polling);
@@ -355,7 +355,7 @@ static int shutdown_event_handler(struct shutdown_controller *sdd)
 				bat_metrics_critical_shutdown();
 				bm_err("uisoc one shutdown\n");
 				mutex_unlock(&sdd->lock);
-				mutex_trylock(&system_transition_mutex);
+				mutex_lock(&system_transition_mutex);
 				kernel_power_off();
 				mutex_unlock(&system_transition_mutex);
 				return next_waketime(polling);
@@ -380,7 +380,7 @@ static int shutdown_event_handler(struct shutdown_controller *sdd)
 			bat_metrics_critical_shutdown();
 			bm_err("dlpt shutdown\n");
 			mutex_unlock(&sdd->lock);
-			mutex_trylock(&system_transition_mutex);
+			mutex_lock(&system_transition_mutex);
 			kernel_power_off();
 			mutex_unlock(&system_transition_mutex);
 			return next_waketime(polling);
@@ -442,7 +442,7 @@ static int shutdown_event_handler(struct shutdown_controller *sdd)
 					bat_metrics_critical_shutdown();
 					bm_err("low bat shutdown\n");
 					mutex_unlock(&sdd->lock);
-					mutex_trylock(&system_transition_mutex);
+					mutex_lock(&system_transition_mutex);
 					kernel_power_off();
 					mutex_unlock(&system_transition_mutex);
 					return next_waketime(polling);
