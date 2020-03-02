@@ -19,6 +19,7 @@
 #include <linux/kthread.h>
 #include <linux/device.h>
 #include <linux/platform_device.h>
+#include <linux/suspend.h>
 
 #include <mt-plat/v1/charger_type.h>
 #include <mt-plat/v1/mtk_battery.h>
@@ -190,7 +191,9 @@ int set_shutdown_cond(int shutdown_cond)
 		mutex_lock(&sdc.lock);
 		sdc.shutdown_status.is_overheat = true;
 		mutex_unlock(&sdc.lock);
+		mutex_trylock(&system_transition_mutex);
 		kernel_power_off();
+		mutex_unlock(&system_transition_mutex);
 		break;
 	case SOC_ZERO_PERCENT:
 		if (sdc.shutdown_status.is_soc_zero_percent != true) {
@@ -326,7 +329,9 @@ static int shutdown_event_handler(struct shutdown_controller *sdd)
 				bat_metrics_critical_shutdown();
 				bm_err("soc zero shutdown\n");
 				mutex_unlock(&sdd->lock);
+				mutex_trylock(&system_transition_mutex);
 				kernel_power_off();
+				mutex_unlock(&system_transition_mutex);
 				return next_waketime(polling);
 
 			}
@@ -350,7 +355,9 @@ static int shutdown_event_handler(struct shutdown_controller *sdd)
 				bat_metrics_critical_shutdown();
 				bm_err("uisoc one shutdown\n");
 				mutex_unlock(&sdd->lock);
+				mutex_trylock(&system_transition_mutex);
 				kernel_power_off();
+				mutex_unlock(&system_transition_mutex);
 				return next_waketime(polling);
 			}
 		} else if (now_current > 0 && current_soc > 0) {
@@ -373,7 +380,9 @@ static int shutdown_event_handler(struct shutdown_controller *sdd)
 			bat_metrics_critical_shutdown();
 			bm_err("dlpt shutdown\n");
 			mutex_unlock(&sdd->lock);
+			mutex_trylock(&system_transition_mutex);
 			kernel_power_off();
+			mutex_unlock(&system_transition_mutex);
 			return next_waketime(polling);
 		}
 	}
@@ -433,7 +442,9 @@ static int shutdown_event_handler(struct shutdown_controller *sdd)
 					bat_metrics_critical_shutdown();
 					bm_err("low bat shutdown\n");
 					mutex_unlock(&sdd->lock);
+					mutex_trylock(&system_transition_mutex);
 					kernel_power_off();
+					mutex_unlock(&system_transition_mutex);
 					return next_waketime(polling);
 				}
 			}
