@@ -73,6 +73,7 @@ static struct shutdown_controller sdc;
 static int g_vbat_lt;
 static int g_vbat_lt_lv1;
 static int shutdown_cond_flag;
+static bool b_power_misc_init;
 
 static void wake_up_power_misc(struct shutdown_controller *sdd)
 {
@@ -278,7 +279,10 @@ int set_shutdown_cond(int shutdown_cond)
 		break;
 	}
 
-	wake_up_power_misc(&sdc);
+	if (b_power_misc_init == true)
+		wake_up_power_misc(&sdc);
+	else
+		bm_err("[%s]init:%d\n", __func__, b_power_misc_init);
 
 	return 0;
 }
@@ -572,5 +576,7 @@ void mtk_power_misc_init(struct platform_device *pdev)
 #endif
 
 	kthread_run(power_misc_routine_thread, &sdc, "power_misc_thread");
+	b_power_misc_init = true;
+	bm_err("%s INIT done, init:%d\n", __func__, b_power_misc_init);
 }
 
