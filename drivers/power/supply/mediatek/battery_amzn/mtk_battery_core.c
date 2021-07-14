@@ -3030,10 +3030,11 @@ int battery_report_uevent(void)
 
 int battery_update_routine(void *x)
 {
+	int ret = 0;
 	battery_update_psd(&battery_main);
 
 	while (1) {
-		wait_event(gm.wait_que, (gm.fg_update_flag > 0));
+		ret = wait_event_interruptible(gm.wait_que, (gm.fg_update_flag > 0));
 		gm.fg_update_flag = 0;
 
 		fg_drv_update_hw_status();
