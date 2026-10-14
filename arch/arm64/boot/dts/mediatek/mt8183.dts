@@ -14,6 +14,7 @@
  */
 /dts-v1/;
 #include <dt-bindings/clock/mt8183-clk.h>
+#include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/mmc/mt8183-msdc.h>
@@ -263,6 +264,9 @@ firmware_class.path=/vendor/firmware loop.max_part=7";
 		compatible = "microtrust,tester-v1";
 	};
 
+	wifi_pwrseq: wifi-pwrseq {
+	};
+
 	msdc0:msdc@11230000 {
 		compatible = "mediatek,msdc";
 		reg = <0x0 0x11230000 0x0 0x10000>;
@@ -349,6 +353,12 @@ firmware_class.path=/vendor/firmware loop.max_part=7";
 			alloc-ranges = <0 0x40000000 0 0x50000000>;
 		};
 #endif
+
+		secure_carveout: secure-carveout {
+			compatible = "shared-secure-pool";
+			reusable;
+			alignment = <0 0x400000>;
+		};
 	};
 
 	gic: interrupt-controller@0c000000 {
@@ -1575,6 +1585,7 @@ firmware_class.path=/vendor/firmware loop.max_part=7";
 		interrupts = <GIC_SPI 74 IRQ_TYPE_EDGE_FALLING>;
 		clocks = <&infracfg_ao INFRACFG_AO_AUXADC_CG>;
 		clock-names = "auxadc-main";
+		#io-channel-cells = <1>;
 	};
 
 	apdma: dma-controller@11000780 {
@@ -1635,7 +1646,7 @@ firmware_class.path=/vendor/firmware loop.max_part=7";
 		interrupts = <GIC_SPI 87 IRQ_TYPE_LEVEL_LOW>;
 	};
 
-	pwm@11006000 {
+	pwm: pwm@11006000 {
 		compatible = "mediatek,pwm";
 		reg = <0 0x11006000 0 0x1000>;
 		interrupts = <GIC_SPI 75 IRQ_TYPE_LEVEL_LOW>;
@@ -1719,7 +1730,7 @@ firmware_class.path=/vendor/firmware loop.max_part=7";
 		clock-names = "parent-clk", "sel-clk", "spi-clk";
 	};
 
-	therm_ctrl@1100b000 {
+	therm_ctrl: therm_ctrl@1100b000 {
 		compatible = "mediatek,therm_ctrl";
 		reg = <0 0x1100b000 0 0x1000>;
 		interrupts = <GIC_SPI 76 IRQ_TYPE_LEVEL_LOW>;
@@ -3876,6 +3887,10 @@ firmware_class.path=/vendor/firmware loop.max_part=7";
 		compatible = "mediatek,mt_soc_pcm_hw_merge_capture";
 	};
 
+	mt_soc_ap_dmic_pcm_capture {
+		compatible = "mediatek,mt_soc_pcm_ap_dmic_capture";
+	};
+
 	mt_soc_voice_md2 {
 		compatible = "mediatek,mt_soc_pcm_voice_md2";
 	};
@@ -3947,6 +3962,14 @@ firmware_class.path=/vendor/firmware loop.max_part=7";
 
 	mt_soc_vow_barge_in_pcm {
 		compatible = "mediatek,mt_soc_pcm_vow_barge_in";
+	};
+
+	mtk-soc-dl3-i2s3_pcm {
+		compatible = "mediatek,mt_soc_pcm_i2s3_dl3";
+	};
+
+	mtk-soc-i2s0-vul2_pcm {
+		compatible = "mediatek,mt_soc_i2s0_vul2_capture";
 	};
 
 	odm: odm{
