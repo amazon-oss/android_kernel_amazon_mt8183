@@ -54,9 +54,63 @@
 
 			/* dcv is short for display_cov_virtual */
 			trips {
-				dcv_trip_critical1: trip-point@0 {
-					temperature = <56000>;
+				trip-point@0 {
+					temperature = <43000>;
+					hysteresis = <0>;
+					type = "passive";
+				};
+
+				trip-point@1 {
+					temperature = <45000>;
+					hysteresis = <0>;
+					type = "passive";
+				};
+
+				trip-point@2 {
+					temperature = <47000>;
+					hysteresis = <0>;
+					type = "passive";
+				};
+
+				trip-point@3 {
+					temperature = <49000>;
+					hysteresis = <1000>;
+					type = "passive";
+				};
+
+				trip-point@4 {
+					temperature = <51000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				trip-point@5 {
+					temperature = <53000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				trip-point@6 {
+					temperature = <53500>;
 					hysteresis = <500>;
+					type = "passive";
+				};
+
+				trip-point@7 {
+					temperature = <54000>;
+					hysteresis = <500>;
+					type = "passive";
+				};
+
+				trip-point@8 {
+					temperature = <55000>;
+					hysteresis = <1000>;
+					type = "passive";
+				};
+
+				dcv_trip_critical1: trip-point@9 {
+					temperature = <56000>;
+					hysteresis = <0>;
 					type = "critical";
 				};
 			};
@@ -70,9 +124,45 @@
 
 			/* svt is short of skin_virtual_thermal */
 			trips {
-				svt_trip_critical1: trip-point@0 {
-					temperature = <56000>;
-					hysteresis = <500>;
+				trip-point@0 {
+					temperature = <47000>;
+					hysteresis = <0>;
+					type = "passive";
+				};
+
+				trip-point@1 {
+					temperature = <49000>;
+					hysteresis = <0>;
+					type = "passive";
+				};
+
+				trip-point@2 {
+					temperature = <51000>;
+					hysteresis = <0>;
+					type = "passive";
+				};
+
+				trip-point@3 {
+					temperature = <53000>;
+					hysteresis = <1000>;
+					type = "passive";
+				};
+
+				trip-point@4 {
+					temperature = <55000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				trip-point@5 {
+					temperature = <57000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				svt_trip_critical1: trip-point@6 {
+					temperature = <60000>;
+					hysteresis = <0>;
 					type = "critical";
 				};
 			};
@@ -85,9 +175,39 @@
 			thermal-sensors = <&cpu_virtual_sensor>;
 
 			trips {
-				cpuvt_trip_critical1: trip-point@0 {
+				trip-point@0 {
+					temperature = <100000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				trip-point@1 {
+					temperature = <102000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				trip-point@2 {
+					temperature = <104000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				trip-point@3 {
+					temperature = <106000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				trip-point@4 {
+					temperature = <108000>;
+					hysteresis = <2000>;
+					type = "passive";
+				};
+
+				cpuvt_trip_critical1: trip-point@5 {
 					temperature = <110000>;
-					hysteresis = <500>;
+					hysteresis = <0>;
 					type = "critical";
 				};
 			};
