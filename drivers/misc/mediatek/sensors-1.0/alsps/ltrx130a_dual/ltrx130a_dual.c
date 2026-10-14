@@ -1665,12 +1665,13 @@ static int als_open_report_data(int open)
  */
 static int als_enable_nodata(int en)
 {
+	int i;
 	int res = 0;
 
 	APS_LOG("als enable value = %d\n", en);
 
 
-	for (int i = 0; i < ltrx130a_dual.als_count; i++) {
+	for (i = 0; i < ltrx130a_dual.als_count; i++) {
 		res = ltrx130a_als_enable(ltrx130a_dual.als[i]->client, en);
 		if (res) {
 			APS_ERR("als_enable_nodata is failed!!\n");
@@ -1781,9 +1782,10 @@ static void als_debug_log(int *lux_cali, int als_report)
 /*--------------------------------------------------------------------------*/
 static int als_get_lux(int *value)
 {
+	int i;
 	int alslux[2] = {0};
 
-	for (int i = MASTER; i < ltrx130a_dual.als_count; i++) {
+	for (i = MASTER; i < ltrx130a_dual.als_count; i++) {
 		struct ltrx130a_priv *obj = ltrx130a_dual.als[i];
 
 		if (!obj) {
@@ -2052,6 +2054,7 @@ static int ltrx130a_i2c_detect(struct i2c_client *client, struct i2c_board_info 
 
 static int ltrx130a_i2c_suspend(struct device *dev)
 {
+	int i;
 	int err;
 
 	APS_FUN();
@@ -2063,7 +2066,7 @@ static int ltrx130a_i2c_suspend(struct device *dev)
 
 	atomic_set(&ltrx130a_dual.als_suspend, 1);
 
-	for (int i = 0; i < ltrx130a_dual.als_count; i++) {
+	for (i = 0; i < ltrx130a_dual.als_count; i++) {
 		struct i2c_client *client = NULL;
 
 		if (!ltrx130a_dual.als[i]) {
@@ -2091,6 +2094,7 @@ static int ltrx130a_i2c_suspend(struct device *dev)
 
 static int ltrx130a_i2c_resume(struct device *dev)
 {
+	int i;
 	int err;
 
 	APS_FUN();
@@ -2098,7 +2102,7 @@ static int ltrx130a_i2c_resume(struct device *dev)
 	if (!atomic_read(&ltrx130a_dual.als_suspend))
 		return 0;
 
-	for (int i = 0; i < ltrx130a_dual.als_count; i++) {
+	for (i = 0; i < ltrx130a_dual.als_count; i++) {
 		struct ltrx130a_priv *obj = ltrx130a_dual.als[i];
 
 		if (!obj) {

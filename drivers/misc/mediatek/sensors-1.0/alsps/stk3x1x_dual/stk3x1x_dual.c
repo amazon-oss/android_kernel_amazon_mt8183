@@ -1134,10 +1134,11 @@ static ssize_t stk3x1x_show_als_cali_2nd(struct device_driver *ddri, char *buf)
 /*----------------------------------------------------------------------------*/
 static ssize_t stk3x1x_show_config(struct device_driver *ddri, char *buf)
 {
+	int i;
 	ssize_t res = 0;
 	struct stk3x1x_priv *obj;
 
-	for (int i = 0; i < stk3x1x_dual.als_count; i++) {
+	for (i = 0; i < stk3x1x_dual.als_count; i++) {
 		obj = stk3x1x_dual.als[i];
 		if (!obj) {
 			APS_ERR("stk3x1x_obj is null!!\n");
@@ -1155,10 +1156,11 @@ static ssize_t stk3x1x_show_config(struct device_driver *ddri, char *buf)
 /*----------------------------------------------------------------------------*/
 static ssize_t stk3x1x_show_trace(struct device_driver *ddri, char *buf)
 {
+	int i;
 	ssize_t res;
 	struct stk3x1x_priv *obj;
 
-	for (int i = 0; i < stk3x1x_dual.als_count; i++) {
+	for (i = 0; i < stk3x1x_dual.als_count; i++) {
 		obj = stk3x1x_dual.als[i];
 		if (!obj) {
 			APS_ERR("stk3x1x_obj is null!!\n");
@@ -1965,6 +1967,7 @@ static int stk3x1x_release(struct inode *inode, struct file *file)
 static long stk3x1x_unlocked_ioctl(struct file *file,
 				unsigned int cmd, unsigned long arg)
 {
+	int i;
 	struct stk3x1x_priv *obj;
 	long err = 0;
 	void __user *ptr = (void __user *) arg;
@@ -1979,7 +1982,7 @@ static long stk3x1x_unlocked_ioctl(struct file *file,
 		}
 
 		if (enable) {
-			for (int i = 0; i < stk3x1x_dual.als_count; i++) {
+			for (i = 0; i < stk3x1x_dual.als_count; i++) {
 				obj = stk3x1x_dual.als[i];
 				if (obj)
 					err = stk3x1x_enable_als(obj->client, 1);
@@ -1992,7 +1995,7 @@ static long stk3x1x_unlocked_ioctl(struct file *file,
 				set_bit(STK_BIT_ALS, &obj->enable);
 			}
 		} else {
-			for (int i = 0; i < stk3x1x_dual.als_count; i++) {
+			for (i = 0; i < stk3x1x_dual.als_count; i++) {
 				obj = stk3x1x_dual.als[i];
 
 				err = stk3x1x_enable_als(obj->client, 0);
@@ -2084,6 +2087,7 @@ static struct miscdevice stk3x1x_device = {
 #ifdef CONFIG_PM_SLEEP
 static int stk3x1x_suspend(struct device *dev)
 {
+	int i;
 	int err = 0;
 
 	APS_FUN();
@@ -2094,7 +2098,7 @@ static int stk3x1x_suspend(struct device *dev)
 	alsps_driver_pause_polling(1);
 	atomic_set(&stk3x1x_dual.als_suspend, 1);
 
-	for (int i = 0; i < stk3x1x_dual.als_count; i++) {
+	for (i = 0; i < stk3x1x_dual.als_count; i++) {
 		struct i2c_client *client =
 			stk3x1x_dual.als[i]->client;
 
@@ -2113,6 +2117,7 @@ static int stk3x1x_suspend(struct device *dev)
 
 static int stk3x1x_resume(struct device *dev)
 {
+	int i;
 	int err = 0;
 
 	APS_FUN();
@@ -2120,7 +2125,7 @@ static int stk3x1x_resume(struct device *dev)
 	if (!atomic_read(&stk3x1x_dual.als_suspend))
 		return 0;
 
-	for (int i = 0; i < stk3x1x_dual.als_count; i++) {
+	for (i = 0; i < stk3x1x_dual.als_count; i++) {
 		struct i2c_client *client =
 				stk3x1x_dual.als[i]->client;
 
@@ -2147,11 +2152,12 @@ static int als_open_report_data(int open)
 
 static int als_enable_nodata(int en)
 {
+	int i;
 	int res = 0;
 
 	APS_LOG("stk3x1x_obj als enable value = %d\n", en);
 
-	for (int i = 0; i < stk3x1x_dual.als_count; i++) {
+	for (i = 0; i < stk3x1x_dual.als_count; i++) {
 
 		res = stk3x1x_enable_als(stk3x1x_dual.als[i]->client, en);
 
@@ -2255,10 +2261,11 @@ static void als_debug_log(int *lux_cali, int als_report)
 /*----------------------------------------------------------------------------*/
 static int als_get_lux(int *value)
 {
+	int i;
 	int err = 0;
 	int alslux[2] = {0};
 
-	for (int i = MASTER; i < stk3x1x_dual.als_count; i++) {
+	for (i = MASTER; i < stk3x1x_dual.als_count; i++) {
 		struct stk3x1x_priv *obj = stk3x1x_dual.als[i];
 
 		if (!obj) {

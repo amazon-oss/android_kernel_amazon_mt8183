@@ -709,7 +709,9 @@ static int virtual_sensor_thermal_notify(struct thermal_zone_device *thermal,
 {
 	char data[20];
 	char *envp[] = { data, NULL };
+#if defined(CONFIG_AMAZON_SIGN_OF_LIFE) || defined(CONFIG_AMZN_SIGN_OF_LIFE)
 	int trip_temp;
+#endif
 
 	if (!thermal) {
 		pr_err("%s thermal:%p is NULL!\n", __func__, thermal);
