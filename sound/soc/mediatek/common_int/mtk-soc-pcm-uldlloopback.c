@@ -396,8 +396,10 @@ static int mtk_uldlloopbackpcm_close(struct snd_pcm_substream *substream)
 	/* stop I2S */
 	Afe_Set_Reg(AFE_I2S_CON3, 0x0, 0x1);
 	Afe_Set_Reg(AFE_I2S_CON, 0x0, 0x1);
-	Afe_Set_Reg(AFE_I2S_CON1, 0x0, 0x1);
-	Afe_Set_Reg(AFE_I2S_CON2, 0x0, 0x1);
+	if (!mt_soc_i2s1_clk_always_on())
+		Afe_Set_Reg(AFE_I2S_CON1, 0x0, 0x1); /* disable for alway on I2S1 bck/mck */
+	if (!mt_soc_i2s2_clk_always_on())
+		Afe_Set_Reg(AFE_I2S_CON2, 0x0, 0x1); /* disable for alway on I2S2 bck/mck */
 
 	EnableAfe(false);
 

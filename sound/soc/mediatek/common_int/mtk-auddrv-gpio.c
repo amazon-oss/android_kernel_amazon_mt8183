@@ -116,6 +116,12 @@ enum audio_system_gpio_type {
 	GPIO_EXT_HP_AMP_CTRL1_OFF,
 	GPIO_EXT_HP_AMP_CTRLP_ON,
 	GPIO_EXT_HP_AMP_CTRLP_OFF,
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+	GPIO_HPAMP_HIGH,
+	GPIO_HPAMP_LOW,
+#endif
+	GPIO_EXTADC_ON,
+	GPIO_EXTADC_OFF,
 	GPIO_NUM
 };
 
@@ -182,6 +188,12 @@ static struct audio_gpio_attr aud_gpios[GPIO_NUM] = {
 	[GPIO_EXT_HP_AMP_CTRL1_OFF] = {"ext_hp_amp_ctrl1_off", false, NULL},
 	[GPIO_EXT_HP_AMP_CTRLP_ON] = {"ext_hp_amp_ctrlp_on", false, NULL},
 	[GPIO_EXT_HP_AMP_CTRLP_OFF] = {"ext_hp_amp_ctrlp_off", false, NULL},
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+	[GPIO_HPAMP_HIGH] = {"hpamp-pullhigh", false, NULL},
+	[GPIO_HPAMP_LOW] = {"hpamp-pulllow", false, NULL},
+#endif
+	[GPIO_EXTADC_ON] = {"aud_extadc_on", false, NULL},
+	[GPIO_EXTADC_OFF] = {"aud_extadc_off", false, NULL},
 };
 #endif
 
@@ -421,6 +433,26 @@ int AudDrv_GPIO_SMARTPA_Select(int mode)
 		retval = -1;
 	}
 	mutex_unlock(&gpio_request_mutex);
+	return retval;
+}
+
+int AudDrv_GPIO_EXTADC_Select(int mode)
+{
+	int retval = 0;
+
+	switch (mode) {
+	case 0:
+		if (AudDrv_GPIO_IsValid(GPIO_EXTADC_OFF))
+			retval = AudDrv_GPIO_Select(GPIO_EXTADC_OFF);
+		break;
+	case 1:
+		if (AudDrv_GPIO_IsValid(GPIO_EXTADC_ON))
+			retval = AudDrv_GPIO_Select(GPIO_EXTADC_ON);
+		break;
+	default:
+		pr_debug("%s(), invalid mode = %d", __func__, mode);
+		retval = -1;
+	}
 	return retval;
 }
 
@@ -689,6 +721,35 @@ int AudDrv_GPIO_EXT_HP_AMP_Select(int bEnable, int mode)
 {
 	return _AudDrv_GPIO_EXT_AMP_Select(bEnable, mode, GPIO_EXT_HP_AMP_ON);
 }
+
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+int AudDrv_GPIO_EXTHPAMP_Select(int bEnable)
+{
+	int retval = 0;
+	if (bEnable == 1) {
+		if (aud_gpios[GPIO_HPAMP_HIGH].gpio_prepare) {
+			retval =
+			    pinctrl_select_state(pinctrlaud, aud_gpios[GPIO_HPAMP_HIGH].gpioctrl);
+			if (retval)
+				pr_err("could not set aud_gpios[GPIO_HPAMP_HIGH] pins\n");
+		} else {
+			pr_err("aud_gpios[GPIO_HPAMP_HIGH] pins are not prepared!\n");
+			retval = -1;
+		}
+	} else {
+		if (aud_gpios[GPIO_HPAMP_LOW].gpio_prepare) {
+			retval =
+			    pinctrl_select_state(pinctrlaud, aud_gpios[GPIO_HPAMP_LOW].gpioctrl);
+			if (retval)
+				pr_err("could not set aud_gpios[GPIO_HPAMP_LOW] pins\n");
+		} else {
+			pr_err("aud_gpios[GPIO_HPAMP_LOW] pins are not prepared!\n");
+			retval = -1;
+		}
+	}
+	return retval;
+}
+#endif
 
 int AudDrv_GPIO_RCVSPK_Select(int bEnable)
 {

@@ -60,6 +60,7 @@
 #include "mtk-auddrv-kernel.h"
 #include "mtk-soc-afe-control.h"
 #include "mtk-soc-pcm-platform.h"
+#include "mtk-auddrv-gpio.h"
 
 static struct afe_mem_control_t  *I2S2_ADC2_Control_context;
 static struct snd_dma_buffer *Adc2_Capture_dma_buf;
@@ -98,11 +99,36 @@ static void StopAudioI2S2adc2Hardware(struct snd_pcm_substream *substream)
 	SetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_VUL_DATA2, false);
 
 	irq_remove_user(substream, irq_request_number(Soc_Aud_Digital_Block_MEM_VUL_DATA2));
+
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+	/* 4-mic setting*/
+	if (substream->runtime->channels > 2) {
+		SetIntfConnection(Soc_Aud_InterCon_DisConnect,
+			Soc_Aud_AFE_IO_Block_I2S2, Soc_Aud_AFE_IO_Block_MEM_VUL);
+		SetIntfConnection(Soc_Aud_InterCon_DisConnect,
+			Soc_Aud_AFE_IO_Block_I2S2_2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+	} else {
+		SetIntfConnection(Soc_Aud_InterCon_DisConnect,
+			Soc_Aud_AFE_IO_Block_I2S2_2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+	}
+	/* here to close APLL */
+	if (!mtk_soc_always_hd) {
+		DisableAPLLTunerbySampleRate(substream->runtime->rate);
+		DisableALLbySampleRate(substream->runtime->rate);
+	}
+	/* disable I2S2 pin */
+	AudDrv_GPIO_EXTADC_Select(0);
+#endif
 }
 
 static void StartAudioI2S2ADC2Hardware(struct snd_pcm_substream *substream)
 {
 	pr_warn("+StartAudioI2S2ADC2Hardware\n");
+
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+	/* enable I2S2 pin */
+	AudDrv_GPIO_EXTADC_Select(1);
+#endif
 
 	if (substream->runtime->format == SNDRV_PCM_FORMAT_S32_LE ||
 		substream->runtime->format == SNDRV_PCM_FORMAT_U32_LE) {
@@ -116,7 +142,45 @@ static void StartAudioI2S2ADC2Hardware(struct snd_pcm_substream *substream)
 		SetMemIfFetchFormatPerSample(Soc_Aud_Digital_Block_MEM_VUL_DATA2, AFE_WLEN_16_BIT);
 	}
 
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+	/* 4-mic setting*/
+	if (substream->runtime->channels > 2) {
+		SetIntfConnection(Soc_Aud_InterCon_Connection,
+			Soc_Aud_AFE_IO_Block_I2S2, Soc_Aud_AFE_IO_Block_MEM_VUL);
+		SetIntfConnection(Soc_Aud_InterCon_Connection,
+			Soc_Aud_AFE_IO_Block_I2S2_2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+
+		if (substream->runtime->format == SNDRV_PCM_FORMAT_S32_LE ||
+			substream->runtime->format == SNDRV_PCM_FORMAT_U32_LE)
+			SetConnectionFormat(OUTPUT_DATA_FORMAT_24BIT, Soc_Aud_AFE_IO_Block_MEM_VUL);
+		else
+			SetConnectionFormat(OUTPUT_DATA_FORMAT_16BIT, Soc_Aud_AFE_IO_Block_MEM_VUL);
+
+		Afe_Set_Reg(AFE_MEMIF_PBUF_SIZE, 0x1 << 17, 0x1 << 17);
+
+		/* I_03/I_04 I_17/I_18 source from external ADC */
+		//Afe_Set_Reg(AFE_ADDA_TOP_CON0, 0x1, 0x1);
+		//Afe_Set_Reg(AFE_ADDA6_TOP_CON0, 0x1, 0x1);
+	} else {
+		/* I_17/I_18 source from external ADC */
+		//Afe_Set_Reg(AFE_ADDA6_TOP_CON0, 0x1, 0x1);
+		SetIntfConnection(Soc_Aud_InterCon_Connection,
+			Soc_Aud_AFE_IO_Block_I2S2_2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+	}
+
+	/* external adc here to open APLL */
+	if (!mtk_soc_always_hd) {
+		if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on())) {
+			EnableALLbySampleRate(substream->runtime->rate);
+			EnableAPLLTunerbySampleRate(substream->runtime->rate);
+		}
+	}
+#endif
+
 	SetSampleRate(Soc_Aud_Digital_Block_MEM_VUL_DATA2, substream->runtime->rate);
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+	SetChannels(Soc_Aud_Digital_Block_MEM_VUL_DATA2, substream->runtime->channels);
+#endif
 	SetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_VUL_DATA2, true);
 
 	/* here to set interrupt */
@@ -130,14 +194,28 @@ static int mtk_i2s2_adc2_alsa_stop(struct snd_pcm_substream *substream)
 {
 	pr_warn("mtk_i2s2_adc2_alsa_stop\n");
 	StopAudioI2S2adc2Hardware(substream);
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+	if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on()))
+		EnableAfe(false);
+#endif
 	RemoveMemifSubStream(Soc_Aud_Digital_Block_MEM_VUL_DATA2, substream);
 	return 0;
 }
 
 static snd_pcm_uframes_t mtk_i2s2_adc2_pcm_pointer(struct snd_pcm_substream *substream)
 {
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+	kal_int32 HW_Cur_ReadIdx = 0;
+	kal_int32 HW_memory_index = 0;
+
+	HW_Cur_ReadIdx = word_size_align(Afe_Get_Reg(AFE_VUL_D2_CUR));
+	HW_memory_index = (HW_Cur_ReadIdx - I2S2_ADC2_Control_context->rBlock.pucPhysBufAddr);
+
+	return bytes_to_frames(substream->runtime, HW_memory_index);
+#else
 	return get_mem_frame_index(substream,
 		I2S2_ADC2_Control_context, Soc_Aud_Digital_Block_MEM_VUL_DATA2);
+#endif
 }
 
 static int mtk_i2s2_adc2_pcm_hw_params(struct snd_pcm_substream *substream,
@@ -206,7 +284,8 @@ static int mtk_i2s2_adc2_pcm_open(struct snd_pcm_substream *substream)
 		mtk_i2s2_adc2_pcm_close(substream);
 		return ret;
 	}
-	AudDrv_Clk_On();
+	if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on()))
+		AudDrv_Clk_On();
 	pr_debug("mtk_i2s2_adc2_pcm_open return\n");
 	return 0;
 }
@@ -222,6 +301,9 @@ static int mtk_i2s2_adc2_alsa_start(struct snd_pcm_substream *substream)
 	pr_debug("mtk_i2s2_adc2_alsa_start\n");
 	SetMemifSubStream(Soc_Aud_Digital_Block_MEM_VUL_DATA2, substream);
 	StartAudioI2S2ADC2Hardware(substream);
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+	EnableAfe(true);
+#endif
 	return 0;
 }
 
@@ -240,6 +322,7 @@ static int mtk_i2s2_adc2_pcm_trigger(struct snd_pcm_substream *substream, int cm
 	return -EINVAL;
 }
 
+#ifndef CONFIG_SND_SOC_MT8183_AMZN_ECHO
 static int mtk_i2s2_adc2_pcm_copy(struct snd_pcm_substream *substream,
 				  int channel, snd_pcm_uframes_t pos,
 				  void __user *dst, snd_pcm_uframes_t count)
@@ -247,6 +330,7 @@ static int mtk_i2s2_adc2_pcm_copy(struct snd_pcm_substream *substream,
 	return mtk_memblk_copy(substream, channel, pos, dst, count,
 		I2S2_ADC2_Control_context, Soc_Aud_Digital_Block_MEM_VUL_DATA2);
 }
+#endif
 
 static int mtk_i2s_adc2_pcm_silence(struct snd_pcm_substream *substream,
 				    int channel, snd_pcm_uframes_t pos,
@@ -275,7 +359,9 @@ static struct snd_pcm_ops mtk_i2s2_adc2_ops = {
 	.hw_free =  mtk_i2s2_adc2_capture_pcm_hw_free,
 	.trigger =  mtk_i2s2_adc2_pcm_trigger,
 	.pointer =  mtk_i2s2_adc2_pcm_pointer,
+#ifndef CONFIG_SND_SOC_MT8183_AMZN_ECHO
 	.copy =     mtk_i2s2_adc2_pcm_copy,
+#endif
 	.silence =  mtk_i2s_adc2_pcm_silence,
 	.page =     mtk_i2s2_adc2_pcm_page,
 };

@@ -142,6 +142,12 @@
 #define PRINTK_AUD_AWB(format, args...)
 #endif
 
+#ifdef DEBUG_AUD_AWB2
+#define PRINTK_AUD_AWB2(format, args...)  pr_debug(format, ##args)
+#else
+#define PRINTK_AUD_AWB2(format, args...)
+#endif
+
 #ifdef DEBUG_AUD_DAI
 #define PRINTK_AUD_DAI(format, args...)  pr_debug(format, ##args)
 #else
@@ -238,6 +244,7 @@
 #define MT_SOC_HDMI_NAME "mt-soc-hdmidai-driver"
 #define MT_SOC_I2S0_NAME "mt-soc-i2s0dai-driver"
 #define MT_SOC_I2S0DL1_NAME "mt-soc-i2s0dl1dai-driver"
+#define MT_SOC_I2S3DL3_NAME "mt-soc-i2s3dl3dai-driver"
 #define MT_SOC_DL1SCPSPK_NAME "mt-soc-dl1scpspkdai-driver"
 #define MT_SOC_SCPVOICE_NAME "mt-soc-scpvoicedai-driver"
 #define MT_SOC_MRGRX_NAME "mt-soc-mrgrxdai-driver"
@@ -245,6 +252,7 @@
 #define MT_SOC_DL1AWB_NAME "mt-soc-dl1awbdai-driver"
 #define MT_SOC_FM_MRGTX_NAME  "mt-soc-fmmrgtxdai-driver"
 #define MT_SOC_TDMRX_NAME "mt-soc-tdmrxdai-driver"
+#define MT_SOC_I2S0VUL2_NAME "mt-soc-i2s0vul2dai-driver"
 #define MT_SOC_HP_IMPEDANCE_NAME "mt-soc-hpimpedancedai-driver"
 #define MT_SOC_FM_I2S_NAME "mt-soc-fmi2S-driver"
 #define MT_SOC_FM_I2S_CAPTURE_NAME "mt-soc-fmi2Scapturedai-driver"
@@ -256,11 +264,13 @@
 #define MT_SOC_OFFLOAD_PLAYBACK_DAI_NAME "mt-soc-offload-playback-dai-driver"
 #define MT_SOC_VOW_BARGE_IN_NAME "mt-soc-vowbargein-driver"
 #define MT_SOC_HW_MERGR_DAI_NAME "mtk-soc-pcm-hw-merge-dai-driver"
+#define MT_SOC_AP_DMIC_DAI_NAME "mt-soc-ap-dmic-dai-driver"
 
 /* platform name */
 #define MT_SOC_DL1_PCM   "mt-soc-dl1-pcm"
 #define MT_SOC_HP_IMPEDANCE_PCM   "mt-soc-hp-impedence-pcm"
 #define MT_SOC_DEEP_BUFFER_DL_PCM   "mt-soc-deep-buffer-dl-pcm"
+#define MT_SOC_I2S3_DL3_PCM   "mt-soc-i2s3-dl3-pcm"
 #define MT_SOC_DL2_PCM   "mt-soc-dl2-pcm"
 #define MT_SOC_UL1_PCM   "mt-soc-ul1-pcm"
 #define MT_SOC_UL2_PCM   "mt-soc-ul2-pcm"
@@ -291,6 +301,7 @@
 #define MT_SOC_ROUTING_PCM  "mt-soc-routing-pcm"
 #define MT_SOC_FM_MRGTX_PCM "mt-soc-fmmrgtx-pcm"
 #define MT_SOC_TDMRX_PCM "mt-soc-tdmrx-pcm"
+#define MT_SOC_I2S0_VUL2_PCM "mt-soc-i2s0-vul2-pcm"
 #define MT_SOC_MOD_ADCI2S_PCM "mt-soc-mod2adci2s-pcm"
 #define MT_SOC_I2S2_ADC2_PCM "mt-soc-i2s2_adc2-pcm"
 #define MT_SOC_IO2_DAI_PCM "mt-soc-io2dai-pcm"
@@ -303,6 +314,7 @@
 #define MT_SOC_PLAYBACK_OFFLOAD  "mt-soc-playback-offload"
 #define MT_SOC_VOW_BARGE_IN_PCM  "mt-soc-vow-barge-in-pcm"
 #define MT_SOC_HW_MERGE_PCM "mtk-soc-pcm-hw-merge-capture"
+#define MT_SOC_AP_DMIC_PCM  "mt-soc-ap-dmic-pcm"
 
 /* codec dai name */
 #define MT_SOC_CODEC_TXDAI_NAME "mt-soc-codec-tx-dai"
@@ -367,6 +379,8 @@
 #define MT_SOC_HDMI_STREAM_NAME "HMDI_PLayback"
 #define MT_SOC_I2S0_STREAM_NAME "I2S0_PLayback"
 #define MT_SOC_I2SDL1_STREAM_NAME "I2S0DL1_PLayback"
+#define MT_SOC_I2S3_DL3_STREAM_NAME "I2S3DL3_PLayback"
+#define MT_SOC_I2S0VUL2_CAPTURE_STREAM_NAME "I2S0VUL2_Capture"
 #define MT_SOC_DL1SCPSPK_STREAM_NAME "DL1SCPSPK_PLayback"
 #define MT_SOC_SCPVOICE_STREAM_NAME "SCPVoice_PLayback"
 #define MT_SOC_MRGRX_STREAM_NAME "MRGRX_PLayback"
@@ -395,5 +409,6 @@
 #define MT_SOC_ANC_RECORD_STREAM_NAME "ANC_Record"
 #define MT_SOC_VOW_BARGE_IN_STREAM_NAME "VOW_Barge_In_Capture"
 #define MT_SOC_HW_MERGR_STREAM_NAME "HW_MERGR_Capture"
+#define MT_SOC_AP_DMIC_STREAM_NAME "Ap_Dmic_Capture"
 
 #endif

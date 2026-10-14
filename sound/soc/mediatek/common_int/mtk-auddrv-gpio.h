@@ -87,6 +87,7 @@ void AudDrv_GPIO_probe(void *dev);
 int AudDrv_GPIO_Request(bool _enable, enum soc_aud_digital_block _usage);
 
 int AudDrv_GPIO_SMARTPA_Select(int mode);
+int AudDrv_GPIO_EXTADC_Select(int mode);
 int AudDrv_GPIO_TDM_Select(int mode);
 
 int AudDrv_GPIO_I2S_Select(int bEnable);
@@ -98,4 +99,7 @@ int AudDrv_GPIO_RCVSPK_Select(int bEnable);
 int AudDrv_GPIO_HPDEPOP_Select(int bEnable);
 
 int audio_drv_gpio_aud_clk_pull(bool high);
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+int AudDrv_GPIO_EXTHPAMP_Select(int bEnable);
+#endif
 #endif

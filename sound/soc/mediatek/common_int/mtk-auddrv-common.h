@@ -111,6 +111,27 @@ struct afe_block_t {
 	kal_uint32 uResetFlag;
 };
 
+struct clk_always_on_priv {
+	int i2s1_clk_always_on;
+	int i2s2_clk_always_on;
+	int i2s1_bit_width;
+	int i2s2_bit_width;
+	int i2s1_samplerate;
+	int i2s2_samplerate;
+};
+
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+int mt_soc_i2s1_clk_always_on(void);
+int mt_soc_i2s2_clk_always_on(void);
+int mt_aud_i2s1_bit_width(void);
+int mt_aud_i2s2_bit_width(void);
+int mt_aud_i2s1_samplerate(void);
+int mt_aud_i2s2_samplerate(void);
+#else
+static inline int mt_soc_i2s1_clk_always_on(void) { return 0; }
+static inline int mt_soc_i2s2_clk_always_on(void) { return 0; }
+#endif
+
 struct substream_list {
 	kal_uint32 u4MaxCopySize;
 

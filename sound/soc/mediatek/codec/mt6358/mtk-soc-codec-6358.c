@@ -2223,10 +2223,10 @@ static void set_lr_trim_code(void)
 			Ana_Set_Reg(AUDDEC_ELR_0, 0x0 << HPTRIM_R_SHIFT, HPTRIM_R_MASK);
 			mdelay(10);
 			if (hpl_base > 0)
-				trimcodel = (((abs(hpl_base)*3)/abs(hpl_base-hpl_min))+1)/2;
+				trimcodel = (hpl_base == hpl_min) ? 0x0 : (((abs(hpl_base)*3)/abs(hpl_base-hpl_min))+1)/2;
 
 			if (hpr_base > 0)
-				trimcoder = (((abs(hpr_base)*3)/abs(hpr_base-hpr_min))+1)/2;
+				trimcoder = (hpr_base == hpr_min) ? 0x0 : (((abs(hpr_base)*3)/abs(hpr_base-hpr_min))+1)/2;
 		}
 	}
 	if (hpl_base < 0 || hpr_base < 0) {
@@ -2251,9 +2251,9 @@ static void set_lr_trim_code(void)
 			Ana_Set_Reg(AUDDEC_ELR_0, 0x0 << HPTRIM_R_SHIFT, HPTRIM_R_MASK);
 			mdelay(10);
 			if (hpl_base < 0)
-				trimcodel = (((abs(hpl_base)*3)/abs(hpl_base-hpl_min))+1)/2 + 8;
+				trimcodel = (hpl_base == hpl_min) ? 0x0 : (((abs(hpl_base)*3)/abs(hpl_base-hpl_min))+1)/2 + 8;
 			if (hpr_base < 0)
-				trimcoder = (((abs(hpr_base)*3)/abs(hpr_base-hpr_min))+1)/2 + 8;
+				trimcoder = (hpr_base == hpr_min) ? 0x0 : (((abs(hpr_base)*3)/abs(hpr_base-hpr_min))+1)/2 + 8;
 		}
 	}
 
@@ -2517,14 +2517,14 @@ static void set_lr_trim_code_spk(int channel)
 			 __func__, Ana_Get_Reg(AUDDEC_ELR_0), trimcode);
 		hpl_min = get_spk_trim_offset(channel);
 		mdelay(10);
-		trimcode = (((abs(hpl_base)*3)/abs(hpl_base-hpl_min))+1)/2;
+		trimcode = (hpl_base == hpl_min) ? 0x0 : (((abs(hpl_base)*3)/abs(hpl_base-hpl_min))+1)/2;
 	} else {
 		Ana_Set_Reg(AUDDEC_ELR_0, 0xa << trim_shift, trim_mask);
 		pr_debug("%s(), step1 < 0 AUDDEC_ELR_0 = 0x%x  trimcode = %d\n",
 			 __func__, Ana_Get_Reg(AUDDEC_ELR_0), trimcode);
 		hpl_min = get_spk_trim_offset(channel);
 		mdelay(10);
-		trimcode = (((abs(hpl_base)*3)/abs(hpl_base-hpl_min))+1)/2 + 8;
+		trimcode = (hpl_base == hpl_min) ? 0x0 : (((abs(hpl_base)*3)/abs(hpl_base-hpl_min))+1)/2 + 8;
 		pr_debug("%s(), step1 < 0 get trim level trimcode = %d\n",
 			 __func__, trimcode);
 	}
@@ -4349,6 +4349,22 @@ static int Ext_Speaker_Amp_Gain_Set(struct snd_kcontrol *kcontrol, struct snd_ct
 	return retval;
 }
 
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+static void Ext_Headphone_Amp_Change(bool enable)
+{
+	pr_aud("%s enable = %d\n", __func__, enable);
+
+	if (enable) {
+		pr_aud("%s ON set GPIO\n", __func__);
+		AudDrv_GPIO_EXTHPAMP_Select(true);
+		usleep_range(5*1000, 20*1000);
+	} else {
+		pr_aud("%s OFF set GPIO\n", __func__);
+		AudDrv_GPIO_EXTHPAMP_Select(false);
+	}
+}
+#endif
+
 static int Ext_Headphone_Amp_Get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
 	pr_aud("%s()\n", __func__);
@@ -4359,6 +4375,25 @@ static int Ext_Headphone_Amp_Get(struct snd_kcontrol *kcontrol, struct snd_ctl_e
 
 static int Ext_Headphone_Amp_Set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+	mutex_lock(&Ana_Ctrl_Mutex);
+
+	pr_aud("%s()\n", __func__);
+	if ((ucontrol->value.integer.value[0] == true) &&
+	    (mCodec_data->mAudio_Ana_DevicePower[AUDIO_ANALOG_DEVICE_OUT_EXTHPAMP] == false)) {
+		Ext_Headphone_Amp_Change(ucontrol->value.integer.value[0]);
+		mCodec_data->mAudio_Ana_DevicePower[AUDIO_ANALOG_DEVICE_OUT_EXTHPAMP] =
+		    ucontrol->value.integer.value[0];
+	} else if ((ucontrol->value.integer.value[0] == false) &&
+		(mCodec_data->mAudio_Ana_DevicePower[AUDIO_ANALOG_DEVICE_OUT_EXTHPAMP] ==
+		    true)) {
+		mCodec_data->mAudio_Ana_DevicePower[AUDIO_ANALOG_DEVICE_OUT_EXTHPAMP] =
+		    ucontrol->value.integer.value[0];
+		Ext_Headphone_Amp_Change(ucontrol->value.integer.value[0]);
+	}
+	mutex_unlock(&Ana_Ctrl_Mutex);
+	return 0;
+#else
 	int retval;
 	pr_aud("%s() switch = %ld\n ", __func__, ucontrol->value.integer.value[0]);
 	retval = AudDrv_GPIO_EXT_HP_AMP_Select(ucontrol->value.integer.value[0],
@@ -4366,6 +4401,7 @@ static int Ext_Headphone_Amp_Set(struct snd_kcontrol *kcontrol, struct snd_ctl_e
 	if (retval == 0)
 		mCodec_data->mAudio_Ana_DevicePower[AUDIO_ANALOG_DEVICE_OUT_EXTHPAMP] = ucontrol->value.integer.value[0];
 	return retval;
+#endif
 }
 
 static int Ext_Headphone_Amp_Gain_Get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)

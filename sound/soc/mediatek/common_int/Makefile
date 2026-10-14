@@ -63,7 +63,10 @@ obj-y += mtk-soc-pcm-dl1-awb.o mtk-soc-pcm-dl1-bt.o mtk-soc-pcm-bt-dai.o
 obj-y += mtk-soc-dai-stub.o mtk-soc-dai-routing.o mtk-soc-codec-dummy.o mtk-soc-pcm-fmtx.o mtk-soc-tdm-capture.o
 obj-y += mtk-soc-pcm-hp-impedance.o
 obj-$(CONFIG_MTK_VOW_BARGE_IN_SUPPORT) += mtk-soc-pcm-vow-barge-in.o
+obj-$(CONFIG_SND_SOC_MT8183_AMZN_ECHO) += mtk-soc-pcm-ap-dmic-capture.o mtk-soc-pcm-dl3-i2s3.o mtk-soc-pcm-i2s0-vul2-capture.o
+ifneq ($(CONFIG_SND_SOC_MT8183_AMZN_ECHO),y)
 ifneq ($(CONFIG_ARCH_MTK_PROJECT),$(filter $(CONFIG_ARCH_MTK_PROJECT), "maverick" "trona" "abc123" "abx123"))
 obj-y += mtk-soc-machine.o
+endif
 endif
 endif

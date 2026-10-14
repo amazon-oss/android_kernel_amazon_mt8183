@@ -141,6 +141,9 @@ config SND_SOC_MT8516_P1_MACH
 	  Select Y if you have such device.
 	  If unsure select "N".
 
+config SND_SOC_MT8183_AMZN_ECHO
+	bool
+
 config MTK_SND_SOC_CODEC
 	string "String for Mediatek audio codec"
 	help
@@ -255,3 +258,9 @@ config SND_SOC_MT6358_DL_LR_SWAP
 	  Say Y here if you want to swap DL L/R channel.
 	  If unuse, say N.
 
+config SND_PAM8908_HP_AMP
+	bool "PAM8908JER HEADPHONE AMP"
+	default n
+	help
+	  If you say Y, enable PAM8908JER HEADPHONE AMP.
+	  This is headphone amp.

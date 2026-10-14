@@ -117,6 +117,7 @@ bool set_adc_enable(bool enable);
 bool set_adc2_enable(bool enable);
 bool Set2ndI2SAdcEnable(bool bEnable);
 bool SetI2SDacOut(unsigned int SampleRate, bool Lowgitter, bool I2SWLen);
+bool SetI2s2Adc2Out(unsigned int SampleRate);
 bool Set2ndI2SEnable(bool bEnable);
 bool set_i2s_dac_out_source(unsigned int aud_block);
 
@@ -191,6 +192,7 @@ void Auddrv_DL1_Interrupt_Handler(void);
 void Auddrv_DL2_Interrupt_Handler(void);
 void Auddrv_UL1_Interrupt_Handler(void);
 void Auddrv_AWB_Interrupt_Handler(void);
+void Auddrv_AWB2_Interrupt_Handler(void);
 void Auddrv_DAI_Interrupt_Handler(void);
 void Auddrv_HDMI_Interrupt_Handler(void);
 void Auddrv_UL2_Interrupt_Handler(void);
@@ -375,5 +377,11 @@ bool handle_suspend(bool suspend);
 int get_usage_digital_block(enum audio_usage_id id);
 int get_usage_digital_block_io(enum audio_usage_id id);
 int mtk_pcm_mmap(struct snd_pcm_substream *substream, struct vm_area_struct *vma);
+
+/*4pin I2S*/
+void Enable4pin_I2S0_I2S3(unsigned int SampleRate, bool low_jitter_on, unsigned int wLenBit);
+void Disable4pin_I2S0_I2S3(void);
+
+extern int I2S0_I2S3_4pin_ctrl;
 
 #endif

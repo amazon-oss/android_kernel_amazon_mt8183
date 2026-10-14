@@ -245,6 +245,12 @@ int AudDrv_Clk_probe(void *dev)
 		}
 	}
 
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+	/* Set APLL1/APLL2 as disable state when boot */
+	apll1_mux_setting(false);
+	apll2_mux_setting(false);
+#endif
+
 	return ret;
 }
 
@@ -580,6 +586,9 @@ EXPORT_SYMBOL(AudDrv_Clk_On);
 void AudDrv_Clk_Off(void)
 {
 	pr_debug("+!! AudDrv_Clk_Off, Aud_AFE_Clk_cntr:%d\n", Aud_AFE_Clk_cntr);
+	if (mt_soc_i2s1_clk_always_on() || mt_soc_i2s2_clk_always_on())
+		return;
+
 	mutex_lock(&auddrv_clk_mutex);
 
 	Aud_AFE_Clk_cntr--;
@@ -1263,6 +1272,9 @@ void DisableALLbySampleRate(unsigned int SampleRate)
 {
 	pr_debug("%s, APLL1Counter = %d, APLL2Counter = %d, SampleRate = %d\n",
 		 __func__, APLL1Counter, APLL2Counter, SampleRate);
+
+	if (mt_soc_i2s1_clk_always_on() || mt_soc_i2s2_clk_always_on())
+		return;
 
 	switch (GetApllbySampleRate(SampleRate)) {
 	case Soc_Aud_APLL1:

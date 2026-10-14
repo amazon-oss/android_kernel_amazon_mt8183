@@ -99,6 +99,10 @@ static int mtk_dai_i2s2_adc2_start(struct snd_pcm_substream *substream)
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	struct audio_digital_i2s DigtalI2SIn;
 
+	/* always on clk for mck and blk of I2S1/I2S2 */
+	if (mt_soc_i2s2_clk_always_on())
+		return 0;
+
 	if (!i2s2_adc2_is_started) {
 		pr_warn("%s(), rate = %d, format = %d, channel = %d\n",
 			__func__,
@@ -117,14 +121,19 @@ static int mtk_dai_i2s2_adc2_start(struct snd_pcm_substream *substream)
 			DigtalI2SIn.mI2S_WLEN = Soc_Aud_I2S_WLEN_WLEN_32BITS;
 			DigtalI2SIn.mI2S_IN_PAD_SEL = true;
 			DigtalI2SIn.mI2S_SAMPLERATE = (runtime->rate);
+#ifdef CONFIG_SND_SOC_MT8183_AMZN_ECHO
+			DigtalI2SIn.mI2S_HDEN = Soc_Aud_LOW_JITTER_CLOCK;
+#endif
 
 			SetExtI2SAdcIn(&DigtalI2SIn);
 			SetExtI2SAdcInEnable(true);
 		}
 
 		SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, true);
+#ifndef CONFIG_SND_SOC_MT8183_AMZN_ECHO
 		SetIntfConnection(Soc_Aud_InterCon_Connection,
 				Soc_Aud_AFE_IO_Block_ADDA_UL2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+#endif
 	}
 
 	return 0;
@@ -132,11 +141,17 @@ static int mtk_dai_i2s2_adc2_start(struct snd_pcm_substream *substream)
 
 static int mtk_dai_i2s2_adc2_stop(struct snd_pcm_substream *substream)
 {
+	/* always on clk for mck and blk of I2S1/I2S2 */
+	if (mt_soc_i2s2_clk_always_on())
+		return 0;
+
 	if (i2s2_adc2_is_started) {
 		pr_warn("%s()\n", __func__);
 		i2s2_adc2_is_started = false;
+#ifndef CONFIG_SND_SOC_MT8183_AMZN_ECHO
 		SetIntfConnection(Soc_Aud_InterCon_DisConnect,
 				Soc_Aud_AFE_IO_Block_ADDA_UL2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+#endif
 		SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, false);
 		if (!GetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN))
 			SetExtI2SAdcInEnable(false);
@@ -239,6 +254,19 @@ static struct snd_soc_dai_driver mtk_dai_stub_dai[] = {
 			.rate_max = 48000,
 		},
 		.name = MT_SOC_TDMRX_NAME,
+		.ops = &mtk_dai_stub_ops,
+	},
+	{
+		.capture = {
+			.stream_name = MT_SOC_I2S0VUL2_CAPTURE_STREAM_NAME,
+			.rates = SNDRV_PCM_RATE_8000_48000,
+			.formats = SNDRV_PCM_FMTBIT_S16_LE,
+			.channels_min = 1,
+			.channels_max = 2,
+			.rate_min = 8000,
+			.rate_max = 48000,
+		},
+		.name = MT_SOC_I2S0VUL2_NAME,
 		.ops = &mtk_dai_stub_ops,
 	},
 #ifdef CONFIG_MTK_HDMI_TDM
@@ -447,6 +475,19 @@ static struct snd_soc_dai_driver mtk_dai_stub_dai[] = {
 	},
 	{
 		.playback = {
+			.stream_name = MT_SOC_I2S3_DL3_STREAM_NAME,
+			.rates = SNDRV_PCM_RATE_8000_192000,
+			.formats = SND_SOC_ADV_MT_FMTS,
+			.channels_min = 1,
+			.channels_max = 2,
+			.rate_min = 8000,
+			.rate_max = 192000,
+		},
+		.name = MT_SOC_I2S3DL3_NAME,
+		.ops = &mtk_dai_stub_ops,
+	},
+	{
+		.playback = {
 			.stream_name = MT_SOC_DL1SCPSPK_STREAM_NAME,
 			.rates = SNDRV_PCM_RATE_8000_192000,
 			.formats = SND_SOC_ADV_MT_FMTS,
@@ -594,7 +635,7 @@ static struct snd_soc_dai_driver mtk_dai_stub_dai[] = {
 			.rates = SOC_HIGH_USE_RATE,
 			.formats = SND_SOC_ADV_MT_FMTS,
 			.channels_min = 1,
-			.channels_max = 2,
+			.channels_max = IS_ENABLED(CONFIG_SND_SOC_MT8183_AMZN_ECHO) ? 4 : 2,
 			.rate_min = 8000,
 			.rate_max = 192000,
 		},
@@ -781,6 +822,18 @@ static struct snd_soc_dai_driver mtk_dai_stub_dai[] = {
 		.ops = &mtk_dai_stub_ops,
 	},
 #endif
+	{
+		.capture = {
+			.stream_name = MT_SOC_AP_DMIC_STREAM_NAME,
+			.rates = SOC_HIGH_USE_RATE,
+			.formats = SND_SOC_ADV_MT_FMTS,
+			.channels_min = 1,
+			.channels_max = 2,
+			.rate_min = 8000,
+			.rate_max = 260000,
+		},
+		.name = MT_SOC_AP_DMIC_DAI_NAME,
+	},
 	};
 
 static const struct snd_soc_component_driver mt_dai_component = {
