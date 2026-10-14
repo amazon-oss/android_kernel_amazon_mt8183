@@ -85,6 +85,8 @@ endif
 
 obj-$(CONFIG_SND_SOC_MTK_BTCVSD) += common_int/
 
+obj-$(CONFIG_SND_SOC_MT8183_THEIA_MACH) += theia-machine.o
+
 ifneq ($(filter "maverick" "trona" "abc123" "abx123",$(CONFIG_ARCH_MTK_PROJECT)),)
 obj-y += amzn-mt8183-machine.o
 endif
