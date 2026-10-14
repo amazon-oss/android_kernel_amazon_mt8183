@@ -1110,4 +1110,5 @@ config TOUCHSCREEN_ROHM_BU21023
 
 source "drivers/input/touchscreen/synaptics_dsx_td4322/Kconfig"
 source "drivers/input/touchscreen/gt9110L/Kconfig"
+source "drivers/input/touchscreen/focaltech_touch/Kconfig"
 endif
