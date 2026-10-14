@@ -197,6 +197,17 @@ config DEVFREQ_THERMAL
 
 	  If you want this support, you should say Y here.
 
+config CPU_PPM_THERMAL
+	bool "CPU PPM cooling support"
+	depends on MACH_MT8183
+	help
+	  This entry implements the CPU PPM cooling mechanism that uses
+	  Mediatek's PPM module and its interfaces to limit power supplied
+	  to the CPU.
+
+	  This will throttle the device by limiting the maximum allowed power
+	  state by the PPM when a thermal trip is fired.
+
 config THERMAL_EMULATION
 	bool "Thermal emulation mode support"
 	help
