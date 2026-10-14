@@ -1095,6 +1095,46 @@ int power_actor_set_power(struct thermal_cooling_device *cdev,
 	return 0;
 }
 
+#ifdef CONFIG_AMAZON_THERMAL
+static ssize_t
+trips_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct thermal_zone_device *tz = to_thermal_zone(dev);
+
+	return sprintf(buf, "%d\n", tz->trips);
+}
+
+static ssize_t
+polling_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct thermal_zone_device *tz = to_thermal_zone(dev);
+
+	return sprintf(buf, "%d\n", tz->polling_delay);
+}
+
+static ssize_t
+polling_store(struct device *dev, struct device_attribute *attr,
+	      const char *buf, size_t count)
+{
+	struct thermal_zone_device *tz = to_thermal_zone(dev);
+	int polling_delay;
+
+	if (kstrtoint(buf, 10, &polling_delay) || polling_delay < 0)
+		return -EINVAL;
+
+	mutex_lock(&tz->lock);
+	tz->polling_delay = polling_delay;
+	mutex_unlock(&tz->lock);
+
+	monitor_thermal_zone(tz);
+
+	return count;
+}
+
+static DEVICE_ATTR(trips, 0444, trips_show, NULL);
+static DEVICE_ATTR(polling, 0644, polling_show, polling_store);
+#endif
+
 static DEVICE_ATTR(type, 0444, type_show, NULL);
 static DEVICE_ATTR(temp, 0444, temp_show, NULL);
 static DEVICE_ATTR(mode, 0644, mode_show, mode_store);
@@ -1164,6 +1204,116 @@ thermal_cooling_device_cur_state_store(struct device *dev,
 	return count;
 }
 
+#ifdef CONFIG_AMAZON_THERMAL
+static ssize_t
+thermal_cooling_device_levels_show(struct device *dev,
+				   struct device_attribute *attr, char *buf)
+{
+	struct thermal_cooling_device *cdev = to_cooling_device(dev);
+	struct thermal_instance *instance;
+	ssize_t offset = 0;
+
+	mutex_lock(&cdev->lock);
+	list_for_each_entry(instance, &cdev->thermal_instances, cdev_node) {
+		offset += scnprintf(buf + offset, PAGE_SIZE - offset,
+				    "name=%s type/id=%s/%d trip=%d upper=%lu lower=%lu\n",
+				    instance->name, instance->tz->type,
+				    instance->tz->id, instance->trip,
+				    instance->upper, instance->lower);
+	}
+	mutex_unlock(&cdev->lock);
+
+	return offset;
+}
+
+static int
+thermal_cooling_device_create_instance(struct thermal_cooling_device *cdev,
+				       struct thermal_instance *prev_instance,
+				       int tz_id, int trip, unsigned long state)
+{
+	struct thermal_zone_device *tz;
+	unsigned long lower = 0;
+	int ret = -ENODEV;
+
+	mutex_lock(&thermal_list_lock);
+	list_for_each_entry(tz, &thermal_tz_list, node) {
+		if (tz->id != tz_id)
+			continue;
+
+		if (prev_instance) {
+			lower = prev_instance->upper;
+			if (lower > state)
+				state = lower;
+		}
+
+		ret = thermal_zone_bind_cooling_device(tz, trip, cdev, state,
+						       lower,
+						       THERMAL_WEIGHT_DEFAULT);
+		break;
+	}
+	mutex_unlock(&thermal_list_lock);
+
+	return ret;
+}
+
+static ssize_t
+thermal_cooling_device_levels_store(struct device *dev,
+				    struct device_attribute *attr,
+				    const char *buf, size_t count)
+{
+	struct thermal_cooling_device *cdev = to_cooling_device(dev);
+	struct thermal_instance *instance;
+	struct thermal_instance *prev_instance = NULL;
+	int trip, prev_trip, tz_id = -1;
+	unsigned long state, max_state;
+	bool updated = false;
+	int ret;
+
+	if (sscanf(buf, "%d %lu %d", &trip, &state, &tz_id) < 2)
+		return -EINVAL;
+	if (trip < 0 || trip >= THERMAL_MAX_TRIPS)
+		return -EINVAL;
+	if (cdev->ops->get_max_state(cdev, &max_state))
+		return -EINVAL;
+	if (state > max_state)
+		return -EINVAL;
+
+	prev_trip = trip ? trip - 1 : trip;
+
+	mutex_lock(&cdev->lock);
+	list_for_each_entry(instance, &cdev->thermal_instances, cdev_node) {
+		if (tz_id != -1 && instance->tz->id != tz_id)
+			continue;
+		if (instance->trip == prev_trip)
+			prev_instance = instance;
+		if (instance->trip != trip)
+			continue;
+
+		instance->upper = state;
+		if (trip == 0 || !prev_instance) {
+			instance->lower = 0;
+		} else {
+			instance->lower = instance->upper ?
+				prev_instance->upper : instance->upper;
+			if (instance->lower > instance->upper)
+				instance->lower = instance->upper;
+		}
+		updated = true;
+		break;
+	}
+	mutex_unlock(&cdev->lock);
+
+	if (!updated && tz_id != -1) {
+		ret = thermal_cooling_device_create_instance(cdev,
+				prev_instance, tz_id, trip, state);
+		if (ret)
+			return ret;
+	}
+
+	return count;
+}
+#endif
+
 static struct device_attribute dev_attr_cdev_type =
 __ATTR(type, 0444, thermal_cooling_device_type_show, NULL);
 static DEVICE_ATTR(max_state, 0444,
@@ -1171,6 +1321,11 @@ static DEVICE_ATTR(max_state, 0444,
 static DEVICE_ATTR(cur_state, 0644,
 		   thermal_cooling_device_cur_state_show,
 		   thermal_cooling_device_cur_state_store);
+#ifdef CONFIG_AMAZON_THERMAL
+static DEVICE_ATTR(levels, 0644,
+		   thermal_cooling_device_levels_show,
+		   thermal_cooling_device_levels_store);
+#endif
 
 static ssize_t
 thermal_cooling_device_trip_point_show(struct device *dev,
@@ -1191,6 +1346,9 @@ static struct attribute *cooling_device_attrs[] = {
 	&dev_attr_cdev_type.attr,
 	&dev_attr_max_state.attr,
 	&dev_attr_cur_state.attr,
+#ifdef CONFIG_AMAZON_THERMAL
+	&dev_attr_levels.attr,
+#endif
 	NULL,
 };
 
@@ -1861,6 +2019,16 @@ struct thermal_zone_device *thermal_zone_device_register(const char *type,
 	if (result)
 		goto unregister;
 
+#ifdef CONFIG_AMAZON_THERMAL
+	result = device_create_file(&tz->device, &dev_attr_trips);
+	if (result)
+		goto unregister;
+
+	result = device_create_file(&tz->device, &dev_attr_polling);
+	if (result)
+		goto unregister;
+#endif
+
 	if (ops->get_mode) {
 		result = device_create_file(&tz->device, &dev_attr_mode);
 		if (result)
@@ -2011,6 +2179,10 @@ void thermal_zone_device_unregister(struct thermal_zone_device *tz)
 	if (tz->type[0])
 		device_remove_file(&tz->device, &dev_attr_type);
 	device_remove_file(&tz->device, &dev_attr_temp);
+#ifdef CONFIG_AMAZON_THERMAL
+	device_remove_file(&tz->device, &dev_attr_trips);
+	device_remove_file(&tz->device, &dev_attr_polling);
+#endif
 	if (tz->ops->get_mode)
 		device_remove_file(&tz->device, &dev_attr_mode);
 	device_remove_file(&tz->device, &dev_attr_policy);
