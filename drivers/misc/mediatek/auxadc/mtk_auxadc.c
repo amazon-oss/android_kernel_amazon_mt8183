@@ -53,6 +53,7 @@
 
 #include <linux/uaccess.h>
 #include <linux/io.h>
+#include <linux/iio/iio.h>
 #include <asm/irq.h>
 #include <mt-plat/sync_write.h>
 #include <mt-plat/mtk_devinfo.h>
@@ -1719,6 +1720,65 @@ static void adc_debug_init(void)
 	pr_err("proc_create auxadc_debug_proc_fops\n");
 }
 
+#define MTK_AUXADC_CHANNEL(idx) {				    \
+		.type = IIO_VOLTAGE,				    \
+		.indexed = 1,					    \
+		.channel = (idx),				    \
+		.info_mask_separate = BIT(IIO_CHAN_INFO_RAW) | \
+		                      BIT(IIO_CHAN_INFO_SCALE), \
+}
+
+static const struct iio_chan_spec mtk_auxadc_iio_channels[] = {
+	MTK_AUXADC_CHANNEL(0),
+	MTK_AUXADC_CHANNEL(1),
+	MTK_AUXADC_CHANNEL(2),
+	MTK_AUXADC_CHANNEL(3),
+	MTK_AUXADC_CHANNEL(4),
+	MTK_AUXADC_CHANNEL(5),
+	MTK_AUXADC_CHANNEL(6),
+	MTK_AUXADC_CHANNEL(7),
+	MTK_AUXADC_CHANNEL(8),
+	MTK_AUXADC_CHANNEL(9),
+	MTK_AUXADC_CHANNEL(10),
+	MTK_AUXADC_CHANNEL(11),
+	MTK_AUXADC_CHANNEL(12),
+	MTK_AUXADC_CHANNEL(13),
+	MTK_AUXADC_CHANNEL(14),
+	MTK_AUXADC_CHANNEL(15),
+};
+
+static int mtk_auxadc_read_raw(struct iio_dev *indio_dev,
+				  struct iio_chan_spec const *chan,
+				  int *val,
+				  int *val2,
+				  long info)
+{
+	int data[4] = {0, 0, 0, 0};
+	switch (info) {
+	case IIO_CHAN_INFO_RAW:
+		IMM_auxadc_GetOneChannelValue(chan->channel, data, val);
+		if (*val < 0) {
+			dev_err(indio_dev->dev.parent,
+				"failed to sample data on channel[%d]\n",
+				chan->channel);
+			return *val;
+		}
+		return IIO_VAL_INT;
+
+	case IIO_CHAN_INFO_SCALE:
+		*val = VOLTAGE_FULL_RANGE;
+		*val2 = AUXADC_PRECISE;
+		return IIO_VAL_FRACTIONAL;
+
+	default:
+		return -EINVAL;
+	}
+}
+
+static const struct iio_info mtk_auxadc_info = {
+	.driver_module = THIS_MODULE,
+	.read_raw = &mtk_auxadc_read_raw,
+};
 
 
 /* platform_driver API */
@@ -1729,6 +1789,7 @@ static int mt_auxadc_probe(struct platform_device *dev)
 	int used_channel_counter = 0;
 	int of_value = 0;
 	struct device_node *node;
+	struct iio_dev *indio_dev;
 
 	pr_debug("******** MT AUXADC driver probe!! ********\n");
 
@@ -1903,6 +1964,22 @@ static int mt_auxadc_probe(struct platform_device *dev)
 
 	mt_auxadc_create_device_attr(adc_dev);
 	mt_auxadc_update_cali();
+
+	indio_dev = iio_device_alloc(0);
+	if (!indio_dev)
+		return -ENOMEM;
+
+	indio_dev->dev.parent = &dev->dev;
+	indio_dev->name = dev_name(&dev->dev);
+	indio_dev->info = &mtk_auxadc_info;
+	indio_dev->modes = INDIO_DIRECT_MODE;
+	indio_dev->channels = mtk_auxadc_iio_channels;
+	indio_dev->num_channels = ARRAY_SIZE(mtk_auxadc_iio_channels);
+
+	ret = iio_device_register(indio_dev);
+	if (ret < 0)
+		dev_err(&dev->dev, "failed to register iio device\n");
+
 	return ret;
 }
 
