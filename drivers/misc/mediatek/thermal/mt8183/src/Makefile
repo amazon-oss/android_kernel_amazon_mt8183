@@ -24,7 +24,9 @@ ccflags-y  += -I$(srctree)/drivers/misc/mediatek/sspm/$(MTK_PLATFORM)
 
 obj-$(CONFIG_THERMAL) += mtk_tc.o
 obj-$(CONFIG_THERMAL) += mtk_pmic_efuse.o
+ifneq ($(CONFIG_AMAZON_THERMAL), y)
 obj-$(CONFIG_THERMAL) += mtk_ts_6358buck1.o
 obj-$(CONFIG_THERMAL) += mtk_ts_6358buck2.o
 obj-$(CONFIG_THERMAL) += mtk_ts_6358buck3.o
+endif
 obj-$(CONFIG_THERMAL) += mtk_thermal_ipi.o
