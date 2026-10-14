@@ -308,6 +308,19 @@ extern LCM_DRIVER ft8201ab_wuxga_dsi_vdo_lcm_drv;
 extern LCM_DRIVER ft8201ab_wuxga_dsi_vdo_pin_lcm_drv;
 extern LCM_DRIVER ft8201_wuxga_dsi_vdo_lcm_drv;
 extern LCM_DRIVER nt36523_wuxga_dsi_vdo_lcm_drv;
+extern LCM_DRIVER jd936x_wxga_dsi_vdo_lcm_drv;
+extern LCM_DRIVER ili9881c_wxga_dsi_vdo_theia_lcm_drv;
+extern LCM_DRIVER jd936x_wxga_dsi_vdo_athena_st_kd_hsd_lcm_drv;
+extern LCM_DRIVER jd936x_wxga_dsi_vdo_athena_st_kd_hsd_new_lcm_drv;
+extern LCM_DRIVER jd936x_wxga_dsi_vdo_athena_st_kd_hsd_proto_lcm_drv;
+extern LCM_DRIVER jd936x_wxga_dsi_vdo_athena_st_boe_lcm_drv;
+extern LCM_DRIVER jd936x_wxga_dsi_vdo_athena_st_boe_new_lcm_drv;
+extern LCM_DRIVER jd936x_wxga_dsi_vdo_athena_st_inx_lcm_drv;
+extern LCM_DRIVER ili9881c_wxga_dsi_vdo_st_kd_hsd_lcm_drv;
+extern LCM_DRIVER ili9881c_wxga_dsi_vdo_st_boe_lcm_drv;
+extern LCM_DRIVER ili9881c_wxga_dsi_vdo_st_inx_lcm_drv;
+extern LCM_DRIVER ili9881c_wxga_dsi_vdo_st_kd_hsd_onyx_lcm_drv;
+extern LCM_DRIVER ili9881c_wxga_dsi_vdo_st_kd_inx_o_lcm_drv;
 #ifdef BUILD_LK
 extern void mdelay(unsigned long msec);
 #endif

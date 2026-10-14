@@ -1180,6 +1180,31 @@ LCM_DRIVER *lcm_driver_list[] = {
 #if defined(NT36523_WUXGA_DSI_VDO)
 	&nt36523_wuxga_dsi_vdo_lcm_drv,
 #endif
+
+#if defined(JD936X_WXGA_DSI_VDO)
+	&jd936x_wxga_dsi_vdo_lcm_drv,
+#endif
+
+#if defined(ILI9881C_WXGA_DSI_VDO_THEIA)
+	&ili9881c_wxga_dsi_vdo_theia_lcm_drv,
+#endif
+
+#if defined(JD936X_WXGA_DSI_VDO_ATHENA)
+	&jd936x_wxga_dsi_vdo_athena_st_kd_hsd_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_kd_hsd_new_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_kd_hsd_proto_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_boe_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_boe_new_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_inx_lcm_drv,
+#endif
+
+#if defined(ILI9881C_WXGA_DSI_VDO)
+	&ili9881c_wxga_dsi_vdo_st_kd_hsd_lcm_drv,
+	&ili9881c_wxga_dsi_vdo_st_boe_lcm_drv,
+	&ili9881c_wxga_dsi_vdo_st_inx_lcm_drv,
+	&ili9881c_wxga_dsi_vdo_st_kd_hsd_onyx_lcm_drv,
+	&ili9881c_wxga_dsi_vdo_st_kd_inx_o_lcm_drv,
+#endif
 };
 
 unsigned char lcm_name_list[][128] = {
