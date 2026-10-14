@@ -90,6 +90,7 @@ config SND_SOC_ALL_CODECS
 	select SND_SOC_PCM512x_SPI if SPI_MASTER
 	select SND_SOC_RT286 if I2C
 	select SND_SOC_RT298 if I2C
+	select SND_SOC_RT5616 if I2C
 	select SND_SOC_RT5631 if I2C
 	select SND_SOC_RT5640 if I2C
 	select SND_SOC_RT5645 if I2C
@@ -125,7 +126,10 @@ config SND_SOC_ALL_CODECS
 	select SND_SOC_TLV320AIC3X if I2C
 	select SND_SOC_TPA6130A2 if I2C
 	select SND_SOC_TLV320DAC33 if I2C
+	select SND_SOC_TLV320ADC5140 if I2C
 	select SND_SOC_TS3A227E if I2C
+	select SND_SOC_TAS5805M if I2C
+	select SND_SOC_TAS5825X if I2C
 	select SND_SOC_TWL4030 if TWL4030_CORE
 	select SND_SOC_TWL6040 if TWL6040_CORE
 	select SND_SOC_UDA134X
@@ -183,6 +187,7 @@ config SND_SOC_ALL_CODECS
 	select SND_SOC_WM9705 if SND_SOC_AC97_BUS
 	select SND_SOC_WM9712 if SND_SOC_AC97_BUS
 	select SND_SOC_WM9713 if SND_SOC_AC97_BUS
+	select SND_SOC_SY24145A if I2C
 	select SND_SOC_RT5509 if I2C
         help
           Normally ASoC codec drivers are only built if a machine driver which
@@ -531,11 +536,13 @@ config SND_SOC_PCM512x_SPI
 
 config SND_SOC_RL6231
 	tristate
+	default y if SND_SOC_RT5616=y
 	default y if SND_SOC_RT5640=y
 	default y if SND_SOC_RT5645=y
 	default y if SND_SOC_RT5651=y
 	default y if SND_SOC_RT5670=y
 	default y if SND_SOC_RT5677=y
+	default m if SND_SOC_RT5616=m
 	default m if SND_SOC_RT5640=m
 	default m if SND_SOC_RT5645=m
 	default m if SND_SOC_RT5651=m
@@ -555,6 +562,10 @@ config SND_SOC_RT286
 
 config SND_SOC_RT298
 	tristate
+	depends on I2C
+
+config SND_SOC_RT5616
+	tristate "Realtek RT5616 CODEC"
 	depends on I2C
 
 config SND_SOC_RT5631
@@ -744,6 +755,25 @@ config SND_SOC_TLV320DAC33
 config SND_SOC_TS3A227E
 	tristate "TI Headset/Mic detect and keypress chip"
 	depends on I2C
+
+config SND_SOC_TLV320ADC5140
+	tristate "Texas Instruments TLV320ADC5140 CODEC"
+	depends on I2C
+	help
+	    This add support for upto two TLV320ADC5140 codec chips.
+	    Each chip has 4 channels. Total 8 channels.
+
+config SND_SOC_TAS5805M
+	tristate "Texas Instruments TAS5805M CODEC"
+	depends on I2C
+	help
+	    This add support for TAS5805M codec chips.
+
+config SND_SOC_TAS5825X
+	tristate "Texas Instruments TAS5825X CODEC"
+	depends on I2C
+	help
+	    This add support for upto two TAS5825X codec chips.
 
 config SND_SOC_TWL4030
 	select MFD_TWL4030_AUDIO
@@ -974,6 +1004,12 @@ config SND_SOC_RT5509
 	tristate "Richtek RT5509 Smart AMP"
 	depends on I2C
 	select RT_REGMAP
+
+config SND_SOC_SY24145A
+	tristate "Silergy SY24145A amplifier"
+	depends on I2C
+	help
+	    This add support for upto SY24145A codec chips.
 
 endmenu
 
