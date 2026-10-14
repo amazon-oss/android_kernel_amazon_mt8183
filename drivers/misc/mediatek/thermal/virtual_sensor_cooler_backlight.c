@@ -86,6 +86,7 @@ out:
 	return 0;
 }
 
+#ifndef CONFIG_AMAZON_THERMAL
 static ssize_t levels_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	struct thermal_cooling_device *cdev =
@@ -118,13 +119,14 @@ static ssize_t levels_store(struct device *dev, struct device_attribute *attr, c
 	return count;
 }
 
+static DEVICE_ATTR(levels, S_IRUGO | S_IWUSR, levels_show, levels_store);
+#endif
+
 static struct thermal_cooling_device_ops cooling_ops = {
 	.get_max_state = virtual_sensor_get_max_state,
 	.get_cur_state = virtual_sensor_get_cur_state,
 	.set_cur_state = virtual_sensor_set_cur_state,
 };
-
-static DEVICE_ATTR(levels, S_IRUGO | S_IWUSR, levels_show, levels_store);
 
 static int backlight_probe(struct platform_device *pdev)
 {
@@ -149,7 +151,9 @@ static int backlight_probe(struct platform_device *pdev)
 		return -EINVAL;
 	}
 
+#ifndef CONFIG_AMAZON_THERMAL
 	device_create_file(&pdata->cdev->device, &dev_attr_levels);
+#endif
 
 	tz_list = kzalloc(sizeof(struct cooler_sort_list), GFP_KERNEL);
 	tz_list->pdata = pdata;
