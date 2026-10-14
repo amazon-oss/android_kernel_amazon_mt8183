@@ -168,6 +168,10 @@
  * PMIC DTSI File
 *************************/
 
+&mt_pmic_vcn18_ldo_reg {
+	regulator-always-on;
+};
+
 &mt_pmic_vcama1_ldo_reg {
 	regulator-name = "vcama1";
 	regulator-default-on = <1>; /* 0:skip, 1: off, 2:on */
@@ -1288,6 +1292,8 @@
 
 /* PWM GPIO */
 &pwm {
+	compatible = "mediatek,mt8183-pwm";
+	clock-names = "pwm1", "pwm2", "pwm3", "pwm4", "top", "main";
 	pinctrl-names = "default";
 	pinctrl-0 = <&pwm_gpio_def_cfg>;
 	pwm_frequency = <500>;
