@@ -146,10 +146,21 @@ config SND_SOC_MT8183_AMZN_ECHO
 
 config SND_SOC_MT8183_THEIA_MACH
 	tristate "ASoC Audio driver for MT8183 Theia board"
+	depends on SND_SOC_MT8183_ATHENA_MACH=n
 	select SND_SOC_MEDIATEK
 	select SND_SOC_MT8183_AMZN_ECHO
 	help
 	  This adds support for ASoC machine driver for Theia board.
+	  It is related to BT SCO.
+	  Select Y if you have such device.
+	  If unsure select "N".
+
+config SND_SOC_MT8183_ATHENA_MACH
+	tristate "ASoC Audio driver for MT8183 Athena board"
+	select SND_SOC_MEDIATEK
+	select SND_SOC_MT8183_AMZN_ECHO
+	help
+	  This adds support for ASoC machine driver for Athena board.
 	  It is related to BT SCO.
 	  Select Y if you have such device.
 	  If unsure select "N".
