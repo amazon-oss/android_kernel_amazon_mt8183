@@ -60,5 +60,7 @@ obj-$(CONFIG_UID_SYS_STATS) += uid_sys_stats.o
 obj-$(CONFIG_MEDIATEK_SOLUTION)	+= mediatek/
 obj-$(CONFIG_MEMORY_STATE_TIME) += memory_state_time.o
 obj-$(CONFIG_IDME) += idme.o
+obj-$(CONFIG_SENSORS_TCS3400)	+= tcs3400/
+obj-$(CONFIG_SENSORS_TCS3430)	+= tcs3430/
 obj-$(CONFIG_SILENT_OTA)	+= silent-ota.o
 obj-y += fusb/
