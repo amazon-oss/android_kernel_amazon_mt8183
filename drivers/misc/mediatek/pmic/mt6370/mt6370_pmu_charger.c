@@ -2175,10 +2175,13 @@ static int mt6370_enable_otg(struct charger_device *chg_dev, bool en)
 			mdelay(3);
 			pinctrl_select_state(chg_data->pwr_switch_pinctrl, chg_data->otg_enable);
 		} else {
+#ifdef CONFIG_TCPC_CLASS
 			struct tcpc_device *tcpc;
+#endif
 
 			pinctrl_select_state(chg_data->pwr_switch_pinctrl, chg_data->otg_disable);
 
+#ifdef CONFIG_TCPC_CLASS
 			/* To ensure that usb_otg_en level is low. */
 			tcpc = tcpc_dev_get_by_name("type_c_port0");
 
@@ -2189,6 +2192,7 @@ static int mt6370_enable_otg(struct charger_device *chg_dev, bool en)
 
 			if (tcpc != NULL)
 				tcpm_typec_set_discharge(tcpc, false);
+#endif
 
 			pinctrl_select_state(chg_data->pwr_switch_pinctrl, chg_data->sgm2541_auto);
 		}
@@ -2959,6 +2963,7 @@ static int mt6370_enable_chg_type_det(struct charger_device *chg_dev, bool en)
 {
 	int ret = 0;
 
+#ifdef CONFIG_MT6370_PMU_CHARGER_TYPE_DETECT
 	struct mt6370_pmu_charger_data *chg_data =
 		dev_get_drvdata(&chg_dev->dev);
 
@@ -2979,6 +2984,7 @@ static int mt6370_enable_chg_type_det(struct charger_device *chg_dev, bool en)
 	ret = mt6370_enable_chgdet_flow(chg_data, true);
 	if (ret < 0)
 		dev_err(chg_data->dev, "%s: en bc12 fail(%d)\n", __func__, ret);
+#endif /* CONFIG_MT6370_PMU_CHARGER_TYPE_DETECT */
 
 	return ret;
 }
@@ -3678,6 +3684,7 @@ void ld_vbus_changed(void);
 #endif
 static irqreturn_t mt6370_pmu_ovpctrl_uvp_d_evt_irq_handler(int irq, void *data)
 {
+#ifdef CONFIG_MT6370_PMU_CHARGER_TYPE_DETECT
 	int ret = 0;
 	bool uvp_d = false, otg_mode = false;
 	struct mt6370_pmu_charger_data *chg_data =
@@ -3737,6 +3744,7 @@ static irqreturn_t mt6370_pmu_ovpctrl_uvp_d_evt_irq_handler(int irq, void *data)
 	ret = mt6370_chgdet_handler(chg_data);
 
 out:
+#endif /* CONFIG_MT6370_PMU_CHARGER_TYPE_DETECT */
 
 	return IRQ_HANDLED;
 }
