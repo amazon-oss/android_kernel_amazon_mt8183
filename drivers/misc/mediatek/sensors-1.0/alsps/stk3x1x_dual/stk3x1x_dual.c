@@ -502,7 +502,7 @@ int stk_als_ir_get_formula(struct stk3x1x_priv *obj, u32 als_data)
 int stk3x1x_get_als_adc(struct i2c_client *client)
 {
 	int ret = 0;
-	u8 buf[2];
+	u8 buf[2] = {0};
 	u32 als_data;
 	struct stk3x1x_priv *obj = i2c_get_clientdata(client);
 
@@ -578,7 +578,7 @@ int stk3x1x_write_als(struct i2c_client *client, u8 data)
 int stk3x1x_read_state(struct i2c_client *client, u8 *data)
 {
 	int ret = 0;
-	u8 buf;
+	u8 buf = 0;
 
 	if (!client)
 		return -EINVAL;
@@ -597,7 +597,7 @@ int stk3x1x_read_state(struct i2c_client *client, u8 *data)
 int stk3x1x_read_flag(struct i2c_client *client, u8 *data)
 {
 	int ret = 0;
-	u8 buf;
+	u8 buf = 0;
 
 	if (!client)
 		return -EINVAL;
@@ -620,7 +620,7 @@ int stk3x1x_read_id(struct i2c_client *client)
 {
 	struct stk3x1x_priv *obj = i2c_get_clientdata(client);
 	int ret = 0;
-	u8 buf[2];
+	u8 buf[2] = {0};
 	u8 pid_msb;
 	int otp25 = 0;
 
@@ -1485,7 +1485,7 @@ static ssize_t show_status_2nd(struct device_driver *ddri, char *buf)
 /*----------------------------------------------------------------------------*/
 static int stk3x1x_show_als_enable(struct stk3x1x_priv *obj, int32_t *enable)
 {
-	u8 r_buf;
+	u8 r_buf = 0;
 	int ret;
 
 	ret = stk3x1x_register_read(obj->client,
@@ -1878,8 +1878,8 @@ static int32_t stk3x1x_get_ir_value(struct stk3x1x_priv *obj)
 	uint8_t w_reg;
 
 	u8 flag;
-	u8 buf[2];
-	u8 state_buf;
+	u8 buf[2] = {0};
+	u8 state_buf = 0;
 
 	ret = stk3x1x_read_flag(obj->client, &flag);
 
@@ -1968,7 +1968,7 @@ static long stk3x1x_unlocked_ioctl(struct file *file,
 				unsigned int cmd, unsigned long arg)
 {
 	int i;
-	struct stk3x1x_priv *obj;
+	struct stk3x1x_priv *obj = NULL;
 	long err = 0;
 	void __user *ptr = (void __user *) arg;
 	int dat;

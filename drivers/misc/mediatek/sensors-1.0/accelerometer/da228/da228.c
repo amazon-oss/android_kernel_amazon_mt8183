@@ -335,14 +335,14 @@ static int da228_read_acc_data(struct da228_i2c_data *obj,
 static int idme_get_gsensorcal_calibration(void)
 {
 	struct da228_i2c_data *obj = da228_obj;
-	int err;
+	int err = 0;
 	char *gsensor_cal = NULL;
-	char *sepstr;
-	char *sepdata;
+	char *sepstr = NULL;
+	char *sepdata = NULL;
 
-	long data_x;
-	long data_y;
-	long data_z;
+	long data_x = 0;
+	long data_y = 0;
+	long data_z = 0;
 	char buf[64] = {0};
 
 	gsensor_cal = idme_get_sensorcal();
@@ -352,7 +352,7 @@ static int idme_get_gsensorcal_calibration(void)
 	}
 	GSE_LOG("gsensor_cal %s\n", gsensor_cal);
 
-	strcpy(buf, gsensor_cal);
+	strncpy(buf, gsensor_cal, sizeof(buf) - 1);
 
 	sepstr = buf;
 
@@ -424,8 +424,8 @@ static int da228_read_rawdata_avg(int period, int count,
 	struct da228_i2c_data *obj = da228_obj;
 	int num = 0;
 	int res = 0;
-	int remapbuf[DA228_AXES_NUM];
-	s16 databuf[DA228_AXES_NUM];
+	int remapbuf[DA228_AXES_NUM] = {0};
+	s16 databuf[DA228_AXES_NUM] = {0};
 	int avg_x = 0, avg_y = 0, avg_z = 0;
 
 	while (num < count) {

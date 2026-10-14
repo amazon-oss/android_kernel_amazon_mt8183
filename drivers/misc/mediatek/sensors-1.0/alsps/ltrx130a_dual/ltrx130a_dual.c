@@ -325,7 +325,7 @@ static int ltrx130a_als_enable(struct i2c_client *client, int enable)
 /*--------------------------------------------------------------------------*/
 static int ltrx130a_als_read_alsval(struct i2c_client *client)
 {
-	u8 buf[3];
+	u8 buf[3] = {0};
 	int alsval = 0;
 	int ret;
 
@@ -344,7 +344,7 @@ static int ltrx130a_als_read_alsval(struct i2c_client *client)
 /*--------------------------------------------------------------------------*/
 static int ltrx130a_als_read_clearval(struct i2c_client *client)
 {
-	u8 buf[3];
+	u8 buf[3] = {0};
 	int clearval = 0;
 	int ret;
 
@@ -785,7 +785,7 @@ static ssize_t ltrx130a_show_reg(struct ltrx130a_priv *obj, char *buf)
 				0x0d, 0x0e, 0x0f, 0x19, 0x1A, 0x21, 0x22, 0x23, 0x24,
 				0x25, 0x26};
 	int ret;
-	u8 buffer;
+	u8 buffer = 0;
 
 	for (i = 0; i < 19; i++) {
 		ret = ltrx130a_register_read(obj->client, reg[i],
@@ -1139,7 +1139,7 @@ static ssize_t store_als_enable_2nd(struct device_driver *ddri, const char *buf,
 /*----------------------------------------------------------------------------*/
 static int ltrx130a_show_als_enable(struct ltrx130a_priv *obj, int32_t *enable)
 {
-	u8 r_buf;
+	u8 r_buf = 0;
 	int ret;
 
 	ret = ltrx130a_register_read(obj->client,
@@ -1877,8 +1877,7 @@ static int ltrx130a_i2c_probe(struct i2c_client *client, const struct i2c_device
 
 	alsps_cust = kzalloc(sizeof(*alsps_cust), GFP_KERNEL);
 	if (!alsps_cust) {
-		err = -ENOMEM;
-		goto exit;
+		return -ENOMEM;
 	}
 	memset(alsps_cust, 0, sizeof(*alsps_cust));
 
@@ -1887,7 +1886,8 @@ static int ltrx130a_i2c_probe(struct i2c_client *client, const struct i2c_device
 	err = get_alsps_dts_func(client->dev.of_node, alsps_cust);
 	if (err < 0) {
 		APS_ERR("get customization info from dts failed\n");
-		return -EFAULT;
+		err = -EFAULT;
+		goto exit;
 	}
 
 	obj = kzalloc(sizeof(*obj), GFP_KERNEL);
@@ -2048,14 +2048,15 @@ static int ltrx130a_i2c_remove(struct i2c_client *client)
 
 static int ltrx130a_i2c_detect(struct i2c_client *client, struct i2c_board_info *info)
 {
-	strcpy(info->type, LTRX130A_DEV_NAME);
+	memset(info->type, 0, sizeof(info->type));
+	strncpy(info->type, LTRX130A_DEV_NAME, sizeof(info->type) - 1);
 	return 0;
 }
 
 static int ltrx130a_i2c_suspend(struct device *dev)
 {
 	int i;
-	int err;
+	int err = 0;
 
 	APS_FUN();
 
