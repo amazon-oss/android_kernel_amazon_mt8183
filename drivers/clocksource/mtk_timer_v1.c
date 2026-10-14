@@ -21,6 +21,9 @@
 #include <linux/clockchips.h>
 #include <linux/clocksource.h>
 #include <linux/clk.h>
+#include <linux/fs.h>
+#include <linux/mm.h>
+#include <linux/miscdevice.h>
 
 #include <linux/io.h>
 
@@ -81,6 +84,7 @@ static unsigned int gpt_time_clkevt_set_next_event_cpu;
 
 #define GPT_CLKEVT_ID       (GPT1)
 #define GPT_CLKSRC_ID       (GPT2)
+#define GPT_SYSCNT_ID       (GPT6)
 
 #define AP_XGPT_BASE         xgpt_timers.tmr_regs
 
@@ -133,6 +137,7 @@ struct gpt_device {
 	void __iomem *base_addr;
 };
 
+static struct resource mtk_res;
 static struct mt_xgpt_timers xgpt_timers;
 static struct gpt_device gpt_devs[NR_GPTS];
 
@@ -737,6 +742,16 @@ static void clkevt_handler(unsigned long data)
 #endif
 }
 
+static inline void setup_syscnt(void)
+{
+	struct gpt_device *dev = id_to_dev(GPT_SYSCNT_ID);
+
+	setup_gpt_dev_locked(dev, GPT_FREE_RUN, GPT_CLK_SRC_SYS, GPT_CLK_DIV_1,
+		0, NULL, GPT_NOIRQEN);
+
+	pr_notice("[mtk_gpt] setup GPT6 as a 64-bit counter with freq = 13000000.\n");
+}
+
 static inline void setup_clksrc(u32 freq)
 {
 	struct clocksource *cs = &gpt_clocksource;
@@ -841,6 +856,13 @@ static void __init mt_gpt_init(struct device_node *node)
 	/* Setup IO addresses */
 	xgpt_timers.tmr_regs = of_iomap(node, 0);
 
+	/* Get IO address range */
+	if (of_address_to_resource(node, 0, &mtk_res)) {
+		pr_err("of_address_to_resource fail\n");
+		gpt_update_unlock(save_flags);
+		return;
+	}
+
 	pr_info("[mtk_gpt] base=0x%lx, irq=%d\n",
 		(unsigned long)xgpt_timers.tmr_regs, xgpt_timers.tmr_irq);
 
@@ -853,6 +875,9 @@ static void __init mt_gpt_init(struct device_node *node)
 	setup_irq(xgpt_timers.tmr_irq, &gpt_irq);
 
 	mt_gpt_init_acao(node);
+
+	/* use GPT6 timer as syscnt */
+	setup_syscnt();
 
 	/* record the time when init GPT */
 	boot_time_value = xgpt_boot_up_time();
@@ -1074,16 +1099,17 @@ u64 mtk_timer_get_cnt(u8 timer)
 
 	if (!(dev->features & GPT_FEAT_64_BIT)) {
 		__gpt_get_cnt(dev, val);
-		cnt = (((u64)val[1] << 32) | (u64)val[0]);
+		cnt = ((u64)val[0]) & 0x00000000FFFFFFFF;
 	} else {
 		gpt_update_lock(save_flags);
 		__gpt_get_cnt(dev, val);
 		gpt_update_unlock(save_flags);
-		cnt = ((u64)val[0]) & 0x00000000FFFFFFFF;
+		cnt = (((u64)val[1] << 32) | (u64)val[0]);
 	}
 
 	return cnt;
 }
+EXPORT_SYMBOL(mtk_timer_get_cnt);
 
 int gpt_check_irq(unsigned int id)
 {
@@ -1136,6 +1162,58 @@ int gpt_set_clk(unsigned int id, unsigned int clksrc, unsigned int clkdiv)
 	return 0;
 }
 EXPORT_SYMBOL(gpt_set_clk);
+
+static int mt_xgpt_mmap(struct file *file, struct vm_area_struct *vma)
+{
+	unsigned long start_addr;
+	unsigned long end_addr;
+
+	if (vma->vm_end - vma->vm_start != PAGE_SIZE)
+		return -EINVAL;
+
+	if (vma->vm_flags & VM_WRITE)
+		return -EPERM;
+
+	vma->vm_page_prot = pgprot_noncached(vma->vm_page_prot);
+
+	start_addr = mtk_res.start;
+	end_addr = mtk_res.end;
+	pr_notice("mt_xgpt_mmap physical address: %p - %p\n", (int *)start_addr, (int *)end_addr);
+
+	if (remap_pfn_range(vma, vma->vm_start, start_addr >> PAGE_SHIFT,
+					PAGE_SIZE, vma->vm_page_prot)) {
+		pr_err("remap_pfn_range failed in mt_xgpt_mmap\n");
+		return -EAGAIN;
+	}
+
+	return 0;
+}
+
+static const struct file_operations mt_xgpt_fops = {
+	.owner = THIS_MODULE,
+	.mmap = mt_xgpt_mmap,
+};
+
+static struct miscdevice mt_xgpt_miscdev = {
+	.minor = MISC_DYNAMIC_MINOR,
+	.name = "mt_xgpt",
+	.fops = &mt_xgpt_fops,
+};
+
+static int __init mtk_timer_mod_init(void)
+{
+	int ret;
+	pr_notice("mtk_timer_mod_init\n");
+
+	/* register miscdev node for userspace accessing */
+	ret = misc_register(&mt_xgpt_miscdev);
+	if (ret)
+		pr_err("failed to register misc device: %s error %d\n", "mt_xgpt", ret);
+
+	return ret;
+}
+
+module_init(mtk_timer_mod_init);
 
 /************************************************************************************************/
 CLOCKSOURCE_OF_DECLARE(mtk_apxgpt, "mediatek,apxgpt", mt_gpt_init);
