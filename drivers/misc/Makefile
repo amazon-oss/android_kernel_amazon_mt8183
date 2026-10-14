@@ -62,5 +62,6 @@ obj-$(CONFIG_MEMORY_STATE_TIME) += memory_state_time.o
 obj-$(CONFIG_IDME) += idme.o
 obj-$(CONFIG_SENSORS_TCS3400)	+= tcs3400/
 obj-$(CONFIG_SENSORS_TCS3430)	+= tcs3430/
+obj-$(CONFIG_SENSORS_BMA456)	+= bma4xy/
 obj-$(CONFIG_SILENT_OTA)	+= silent-ota.o
 obj-y += fusb/
