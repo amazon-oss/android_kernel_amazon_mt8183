@@ -93,6 +93,7 @@ struct mt6370_pmu_charger_desc {
 	u32 mivr;
 	u32 cv;
 	u32 ieoc;
+	u32 vrech;
 	u32 safety_timer;
 	u32 ircmp_resistor;
 	u32 ircmp_vclamp;
@@ -1621,6 +1622,36 @@ static int __mt6370_enable_safety_timer(
 	dev_info(chg_data->dev, "%s: en = %d\n", __func__, en);
 	ret = (en ? mt6370_pmu_reg_set_bit : mt6370_pmu_reg_clr_bit)
 		(chg_data->chip, MT6370_PMU_REG_CHGCTRL12, MT6370_MASK_TMR_EN);
+
+	return ret;
+}
+
+static int __mt6370_set_vrech(
+	struct mt6370_pmu_charger_data *chg_data,
+	u32 vrech)
+{
+	int ret = 0;
+	u8 reg_vrech;
+
+	reg_vrech = mt6370_find_closest_reg_value(
+		MT6370_VRECHG_MIN,
+		MT6370_VRECHG_MAX,
+		MT6370_VRECHG_STEP,
+		MT6370_VRECHG_NUM,
+		vrech
+	);
+	dev_info(chg_data->dev, "%s: vrech = %d (0x%02x)\n",
+		__func__, vrech, reg_vrech);
+
+	ret = mt6370_pmu_reg_update_bits(
+		chg_data->chip,
+		MT6370_PMU_REG_CHGCTRL11,
+		MT6370_MASK_VRECHG,
+		reg_vrech << MT6370_SHIFT_VRECHG
+	);
+
+	if (ret < 0)
+		dev_err(chg_data->dev, "%s: set vrech fail\n", __func__);
 
 	return ret;
 }
@@ -3969,6 +4000,9 @@ static inline int mt_parse_dt(struct device *dev,
 	if (of_property_read_u32(np, "ieoc", &chg_desc->ieoc) < 0)
 		dev_err(chg_data->dev, "%s: no ieoc\n", __func__);
 
+	if (of_property_read_u32(np, "vrech", &chg_desc->vrech) < 0)
+		dev_info(chg_data->dev, "%s: no vrech\n", __func__);
+
 	if (of_property_read_u32(np, "safety_timer",
 		&chg_desc->safety_timer) < 0)
 		dev_err(chg_data->dev, "%s: no safety timer\n", __func__);
@@ -4026,6 +4060,12 @@ static int mt6370_chg_init_setting(struct mt6370_pmu_charger_data *chg_data)
 
 	dev_info(chg_data->dev, "%s\n", __func__);
 
+	/* AICR should be specifically enabled */
+	ret = mt6370_pmu_reg_update_bits(chg_data->chip, MT6370_PMU_REG_CHGCTRL3,
+		MT6370_MASK_AICR_EN, 1 << MT6370_SHIFT_AICR_EN);
+	if (ret < 0)
+		dev_err(chg_data->dev, "%s: Enable AICR failed\n", __func__);
+
 	/* Select IINLMTSEL to use AICR */
 	ret = mt6370_select_input_current_limit(chg_data,
 		MT6370_IINLMTSEL_AICR);
@@ -4064,6 +4104,12 @@ static int mt6370_chg_init_setting(struct mt6370_pmu_charger_data *chg_data)
 	ret = __mt6370_set_ieoc(chg_data, chg_desc->ieoc);
 	if (ret < 0)
 		dev_err(chg_data->dev, "%s: set ieoc failed\n", __func__);
+
+	if (chg_desc->vrech) {
+		ret = __mt6370_set_vrech(chg_data, chg_desc->vrech);
+		if (ret < 0)
+			dev_err(chg_data->dev, "%s: set vrech failed\n", __func__);
+	}
 
 	ret = __mt6370_enable_te(chg_data, chg_desc->en_te);
 	if (ret < 0)
