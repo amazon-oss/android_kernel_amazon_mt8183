@@ -40,6 +40,8 @@
 #endif
 
 
+#define AMAZON_CAM_CAL_OFFSET 256
+
 #define MTK_MAX_CID_NUM 4
 unsigned int mtkCidList[MTK_MAX_CID_NUM] = {
 	0x010b00ff,/*Single MTK Format*/
@@ -60,6 +62,10 @@ unsigned int mtkCidList[MTK_MAX_CID_NUM] = {
 unsigned char front_cam_otp[CAM_OTP_DATA_LEN];
 unsigned char rear_cam_otp[CAM_OTP_DATA_LEN];
 
+
+unsigned int amazonCidList[] = {
+	0x010b00ff,
+};
 
 struct stCAM_CAL_FUNC_STRUCT g_camCalCMDFunc[] = {
 	{CMD_BRCB032GWZ, brcb032gwz_selective_read_region},
@@ -116,6 +122,7 @@ struct stCAM_CAL_LIST_STRUCT g_camCalList[] = {
 	{IMX214_SENSOR_ID, 0xA0, CMD_AUTO, cam_cal_check_mtk_cid, 0},
 	{IMX214_MONO_SENSOR_ID, 0xA0, CMD_AUTO, cam_cal_check_mtk_cid, 0},
 	/*  ADD before this line */
+	{OV13855_SENSOR_ID, 0xA8, CMD_AUTO, cam_cal_check_amazon_cid, 0},
 	{0, 0, CMD_NONE, 0, 0} /*end of list*/
 };
 
@@ -294,6 +301,29 @@ unsigned int cam_cal_check_mtk_cid(struct i2c_client *client, cam_cal_cmd_func r
 		for (j = 0; j < MTK_MAX_CID_NUM; j++) {
 			CAM_CALDB("mtkCidList[%d] == %x\n", j, calibrationID);
 			if (mtkCidList[j] == calibrationID) {
+				ret = 1;
+				break;
+			}
+		}
+
+	CAM_CALDB("ret =%d\n", ret);
+	return ret;
+}
+
+unsigned int cam_cal_check_amazon_cid(struct i2c_client *client, cam_cal_cmd_func readCamCalData)
+{
+	unsigned int calibrationID = 0, ret = 0;
+	int j = 0;
+
+	if (readCamCalData != NULL) {
+		readCamCalData(client, AMAZON_CAM_CAL_OFFSET + 1, (unsigned char *)&calibrationID, 4);
+		CAM_CALDB("calibrationID = %x\n", calibrationID);
+	}
+
+	if (calibrationID != 0)
+		for (j = 0; j < ARRAY_SIZE(amazonCidList); j++) {
+			CAM_CALDB("amazonCidList[%d] == %x\n", j, mtkCidList[j]);
+			if (amazonCidList[j] == calibrationID) {
 				ret = 1;
 				break;
 			}
