@@ -475,6 +475,13 @@ static int mtk_pconf_set_driving(struct mtk_pinctrl *pctl,
 	unsigned int bits, mask, shift;
 	const struct mtk_drv_group_desc *drv_grp;
 
+	if (driving >= MTK_I2C_EH_DRIVE_000 && driving <= MTK_I2C_EH_DRIVE_111) {
+		if (pctl->devdata->pin_i2c_eh_grps)
+		pctl->devdata->mtk_pctl_set_i2c_eh(pctl, pctl->devdata->pin_i2c_eh_grps,
+						pctl->devdata->n_pin_i2c_eh, pin, driving);
+		return 0;
+	}
+
 	if (pctl->devdata->pin_drv_grps) {
 		return mtk_pinctrl_set_gpio_driving(pctl,
 			pin, driving);
@@ -1401,6 +1408,8 @@ static int mtk_gpio_set_debounce(struct gpio_chip *chip, unsigned offset,
 	virq = irq_find_mapping(pctl->domain, eint_num);
 	eint_offset = (eint_num % 4) * 8;
 	d = irq_get_irq_data(virq);
+	if (d->hwirq >= pctl->devdata->db_cnt)
+		return -EINVAL;
 
 	set_offset = (eint_num / 4) * 4 + pctl->devdata->eint_offsets.dbnc_set;
 	clr_offset = (eint_num / 4) * 4 + pctl->devdata->eint_offsets.dbnc_clr;

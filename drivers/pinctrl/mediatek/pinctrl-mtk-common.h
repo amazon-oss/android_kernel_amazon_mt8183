@@ -344,6 +344,8 @@ struct mtk_pinctrl_devdata {
 	unsigned int	                n_pin_r1;
 	const struct mtk_pin_info	*pin_drv_grps;
 	unsigned int	                n_pin_drv;
+	const struct mtk_pin_info	*pin_i2c_eh_grps;
+	unsigned int	                n_pin_i2c_eh;
 	int (*spec_pull_set)(struct regmap *reg, unsigned int pin,
 			unsigned char align, bool isup, unsigned int arg);
 	int (*spec_ies_smt_set)(struct regmap *reg, unsigned int pin,
@@ -373,6 +375,10 @@ struct mtk_pinctrl_devdata {
 		int pin, bool enable, bool isup, unsigned int arg);
 	int (*mtk_pctl_get_pull_sel)(struct mtk_pinctrl *pctl, int pin);
 	int (*mtk_pctl_get_pull_en)(struct mtk_pinctrl *pctl, int pin);
+	void (*mtk_pctl_set_i2c_eh)(struct mtk_pinctrl *pctl,
+		const struct mtk_pin_info *rsel_infos,
+		unsigned int info_num, unsigned int pin,
+		unsigned int e1e0eh);
 	unsigned int (*spec_debounce_select)(unsigned debounce);
 	unsigned int    dir_offset;
 	unsigned int    ies_offset;

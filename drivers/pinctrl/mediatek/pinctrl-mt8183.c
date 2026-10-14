@@ -30,6 +30,163 @@
 /* #define HAS_DISCRE_PUPD_R0R1 */
 #define HAS_PULLSEL_PULLEN
 
+static const struct mtk_pin_info mt8183_pin_info_rsel[] = {
+	MTK_PIN_INFO(48, 0x0f0, 18, 2, 3),
+	MTK_PIN_INFO(49, 0x0f0, 13, 2, 3),
+	MTK_PIN_INFO(50, 0x0f0, 10, 2, 4),
+	MTK_PIN_INFO(51, 0x0f0, 5, 2, 4),
+	MTK_PIN_INFO(81, 0x0f0, 7, 2, 5),
+	MTK_PIN_INFO(82, 0x0f0, 5, 2, 5),
+	MTK_PIN_INFO(83, 0x0f0, 15, 2, 5),
+	MTK_PIN_INFO(84, 0x0f0, 17, 2, 5),
+	MTK_PIN_INFO(103, 0x0f0, 20, 2, 6),
+	MTK_PIN_INFO(104, 0x0f0, 10, 2, 6),
+	MTK_PIN_INFO(105, 0x0f0, 22, 2, 6),
+	MTK_PIN_INFO(106, 0x0f0, 12, 2, 6),
+};
+static const struct mtk_pin_info mt8183_pin_info_eh[] = {
+	MTK_PIN_INFO(48, 0x0f0, 20, 3, 3),
+	MTK_PIN_INFO(49, 0x0f0, 15, 3, 3),
+	MTK_PIN_INFO(50, 0x0f0, 12, 3, 4),
+	MTK_PIN_INFO(51, 0x0f0, 7, 3, 4),
+	MTK_PIN_INFO(81, 0x0f0, 12, 3, 5),
+	MTK_PIN_INFO(82, 0x0f0, 9, 3, 5),
+	MTK_PIN_INFO(83, 0x0f0, 19, 3, 5),
+	MTK_PIN_INFO(84, 0x0f0, 22, 3, 5),
+	MTK_PIN_INFO(103, 0x0f0, 24, 3, 6),
+	MTK_PIN_INFO(104, 0x0f0, 14, 3, 6),
+	MTK_PIN_INFO(105, 0x0f0, 27, 3, 6),
+	MTK_PIN_INFO(106, 0x0f0, 17, 3, 6),
+};
+
+/* i2c mode pin set pull r1r0 resistance in rsel register */
+static void mtk_rsel_r1r0_set_samereg(struct mtk_pinctrl *pctl,
+		const struct mtk_pin_info *rsel_infos,
+		unsigned int info_num, unsigned int pin,
+		unsigned int r1r0)
+{
+	unsigned int reg_addr, set_addr, rst_addr;
+	unsigned int bit_r0, bit_r1;
+	const struct mtk_pin_info *rsel_pin;
+	struct regmap *regmap;
+	bool find = false;
+	unsigned int i;
+
+	for (i = 0; i < info_num; i++) {
+		if (pin == rsel_infos[i].pin) {
+			find = true;
+			break;
+		}
+	}
+
+	if (find) {
+		rsel_pin = rsel_infos + i;
+		regmap = pctl->regmap[rsel_pin->ip_num];
+		reg_addr = rsel_pin->offset;
+		set_addr = rsel_pin->offset + 4;
+		rst_addr = rsel_pin->offset + 8;
+		bit_r0 = BIT(rsel_pin->bit);
+		bit_r1 = BIT(rsel_pin->bit + 1);
+
+		switch (r1r0) {
+		case MTK_RSEL_SET_R1R0_00:
+			regmap_write(regmap, rst_addr, bit_r0);
+			regmap_write(regmap, rst_addr, bit_r1);
+			break;
+		case MTK_RSEL_SET_R1R0_01:
+			regmap_write(regmap, set_addr, bit_r0);
+			regmap_write(regmap, rst_addr, bit_r1);
+			break;
+		case MTK_RSEL_SET_R1R0_10:
+			regmap_write(regmap, rst_addr, bit_r0);
+			regmap_write(regmap, set_addr, bit_r1);
+			break;
+		case MTK_RSEL_SET_R1R0_11:
+			regmap_write(regmap, set_addr, bit_r0);
+			regmap_write(regmap, set_addr, bit_r1);
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+/* i2c mode pin set eh resistance in rsel register */
+static void mtk_rsel_eh_drive_set_samereg(struct mtk_pinctrl *pctl,
+		const struct mtk_pin_info *rsel_infos,
+		unsigned int info_num, unsigned int pin,
+		unsigned int e1e0eh)
+{
+	unsigned int reg_addr, set_addr, rst_addr;
+	unsigned int bit_r0, bit_r1, bit_r2;
+	const struct mtk_pin_info *rsel_pin;
+	struct regmap *regmap;
+	bool find = false;
+	unsigned int i;
+
+	for (i = 0; i < info_num; i++) {
+		if (pin == rsel_infos[i].pin) {
+			find = true;
+			break;
+		}
+	}
+	if (find) {
+		rsel_pin = rsel_infos + i;
+		regmap = pctl->regmap[rsel_pin->ip_num];
+		reg_addr = rsel_pin->offset;
+		set_addr = rsel_pin->offset + 4;
+		rst_addr = rsel_pin->offset + 8;
+		bit_r0 = BIT(rsel_pin->bit);
+		bit_r1 = BIT(rsel_pin->bit + 1);
+		bit_r2 = BIT(rsel_pin->bit + 2);
+
+		switch (e1e0eh) {
+		case MTK_I2C_EH_DRIVE_000:
+			regmap_write(regmap, rst_addr, bit_r0);
+			regmap_write(regmap, rst_addr, bit_r1);
+			regmap_write(regmap, rst_addr, bit_r2);
+			break;
+		case MTK_I2C_EH_DRIVE_001:
+			regmap_write(regmap, set_addr, bit_r0);
+			regmap_write(regmap, rst_addr, bit_r1);
+			regmap_write(regmap, rst_addr, bit_r2);
+			break;
+		case MTK_I2C_EH_DRIVE_010:
+			regmap_write(regmap, rst_addr, bit_r0);
+			regmap_write(regmap, set_addr, bit_r1);
+			regmap_write(regmap, rst_addr, bit_r2);
+			break;
+		case MTK_I2C_EH_DRIVE_011:
+			regmap_write(regmap, set_addr, bit_r0);
+			regmap_write(regmap, set_addr, bit_r1);
+			regmap_write(regmap, rst_addr, bit_r2);
+			break;
+		case MTK_I2C_EH_DRIVE_100:
+			regmap_write(regmap, rst_addr, bit_r0);
+			regmap_write(regmap, rst_addr, bit_r1);
+			regmap_write(regmap, set_addr, bit_r2);
+			break;
+		case MTK_I2C_EH_DRIVE_101:
+			regmap_write(regmap, set_addr, bit_r0);
+			regmap_write(regmap, rst_addr, bit_r1);
+			regmap_write(regmap, set_addr, bit_r2);
+			break;
+		case MTK_I2C_EH_DRIVE_110:
+			regmap_write(regmap, rst_addr, bit_r0);
+			regmap_write(regmap, set_addr, bit_r1);
+			regmap_write(regmap, set_addr, bit_r2);
+			break;
+		case MTK_I2C_EH_DRIVE_111:
+			regmap_write(regmap, set_addr, bit_r0);
+			regmap_write(regmap, set_addr, bit_r1);
+			regmap_write(regmap, set_addr, bit_r2);
+			break;
+		default:
+			break;
+		}
+	}
+}
+
 #if defined(HAS_CONTIN_PUPD_R0R1) || defined(HAS_DISCRE_PUPD_R0R1)
 /* For type discreate/continuous PUPD + R1 + R0 */
 static int mtk_pinctrl_set_gpio_pupd_r1r0(struct mtk_pinctrl *pctl, int pin,
@@ -288,6 +445,9 @@ static int mtk_pinctrl_set_gpio_pull(struct mtk_pinctrl *pctl,
 	}
 
 	ret = mtk_pinctrl_set_gpio_pullsel_pullen(pctl, pin, enable, isup, arg);
+	if (arg >= MTK_RSEL_SET_R1R0_00 && arg  <= MTK_RSEL_SET_R1R0_11)
+			mtk_rsel_r1r0_set_samereg(pctl, mt8183_pin_info_rsel,
+				ARRAY_SIZE(mt8183_pin_info_rsel), pin, arg);
 #endif
 
 #if defined(HAS_PUPD)
@@ -419,9 +579,12 @@ static const struct mtk_pinctrl_devdata mtk_pinctrl_data = {
 	.n_pin_din = ARRAY_SIZE(mtk_pin_info_datain),
 	.pin_dir_grps = mtk_pin_info_dir,
 	.n_pin_dir = ARRAY_SIZE(mtk_pin_info_dir),
+	.pin_i2c_eh_grps = mt8183_pin_info_eh,
+	.n_pin_i2c_eh = ARRAY_SIZE(mt8183_pin_info_eh),
 	.mtk_pctl_set_pull = mtk_pinctrl_set_gpio_pull,
 	.mtk_pctl_get_pull_sel = mtk_pinctrl_get_gpio_pullsel,
 	.mtk_pctl_get_pull_en = mtk_pinctrl_get_gpio_pullen,
+	.mtk_pctl_set_i2c_eh = mtk_rsel_eh_drive_set_samereg,
 	.spec_debounce_select = mt8183_spec_debounce_select,
 	.mtk_irq_domain_ops = &mtk_irq_domain_ops,
 	.type1_start = 192,
