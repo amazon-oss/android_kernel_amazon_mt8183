@@ -51,6 +51,14 @@ config MTK_COMBO_CHIP_MT7668
 	  If unsure, say N.
 	  Mediatek MT7668 module includes BT, WIFI.
 
+config MTK_COMBO_CHIP_MT7663
+	bool "Mediatek MT7663 device driver support"
+	help
+	  This driver supports the built-in smart phone found in the Mediatek MT7663 chipset.
+	  If you want to use MT7663 driver support, say Y.
+	  If unsure, say N.
+	  Mediatek MT7663 module includes BT, WIFI.
+
 config MTK_COMBO_CHIP_CONSYS_6739
 	bool "MTK MT6739 combo chip support"
 	help
@@ -124,6 +132,7 @@ config MTK_COMBO_CHIP
 	default "MT6630" if MTK_COMBO_CHIP_MT6630
 	default "MT6632" if MTK_COMBO_CHIP_MT6632
 	default "MT7668" if MTK_COMBO_CHIP_MT7668
+	default "MT7663" if MTK_COMBO_CHIP_MT7663
 	default "CONSYS_6739" if MTK_COMBO_CHIP_CONSYS_6739
 	default "CONSYS_6757" if MTK_COMBO_CHIP_CONSYS_6757
 	default "CONSYS_6763" if MTK_COMBO_CHIP_CONSYS_6763
@@ -216,6 +225,11 @@ config MTK_COMBO_GPS
 config MTK_COMBO_WIFI
 	tristate "MediaTek combo chip Wi-Fi support"
 	depends on MTK_COMBO
+	select WIRELESS_EXT
+	select WEXT_PRIV
+
+config MTK_WIFI_DEVICE
+	bool "Mediatek chip wifi support"
 	select WIRELESS_EXT
 	select WEXT_PRIV
 
