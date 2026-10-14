@@ -2110,6 +2110,8 @@ update_fail:
 		}
 	}
 	gtp_get_fw_info(ts->client, &ts->fw_info);
+	// Update input dev version info after fw update
+	ts->input_dev->id.version = ts->fw_info.version;
 
 file_fail:
 

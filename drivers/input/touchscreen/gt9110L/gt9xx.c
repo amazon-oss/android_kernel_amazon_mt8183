@@ -1810,9 +1810,9 @@ static s8 gtp_request_input_dev(struct goodix_ts_data *ts)
 	ts->input_dev->name = goodix_ts_name;
 	ts->input_dev->phys = goodix_input_phys;
 	ts->input_dev->id.bustype = BUS_I2C;
-	ts->input_dev->id.vendor = 0xDEAD;
+	ts->input_dev->id.vendor = ts->fw_info.sensor_id;
 	ts->input_dev->id.product = 0xBEEF;
-	ts->input_dev->id.version = 10427;
+	ts->input_dev->id.version = ts->fw_info.version;
 
 	ret = input_register_device(ts->input_dev);
 	if (ret) {
@@ -2030,13 +2030,13 @@ static int gtp_power_on(struct goodix_ts_data *ts)
 	/*RST output low*/
 	gpio_direction_output(ts->pdata->rst_gpio, 0);
 
-	ret = regulator_set_voltage(ts->vdd_ana, 3000000, 3000000);
-	if (ret) {
-		TP_LOGE("Failed to set vdd_ana voltage:%d\n", ret);
-		goto err_enable_vdd_ana;
-	}
-
 	if (ts->vdd_ana) {
+		ret = regulator_set_voltage(ts->vdd_ana, 3000000, 3000000);
+		if (ret) {
+			TP_LOGE("Failed to set vdd_ana voltage:%d\n", ret);
+			goto err_enable_vdd_ana;
+		}
+
 		ret = regulator_enable(ts->vdd_ana);
 		if (ret) {
 			TP_LOGE("Regulator vdd enable failed ret=%d\n", ret);
@@ -2120,18 +2120,18 @@ static int gtp_power_init(struct goodix_ts_data *ts)
 {
 	int ret;
 
-	ts->vdd_ana = regulator_get(&ts->client->dev, "vdd_ana");
+	ts->vdd_ana = regulator_get_optional(&ts->client->dev, "vdd_ana");
 	if (IS_ERR(ts->vdd_ana)) {
-		ts->vdd_ana = NULL;
 		ret = PTR_ERR(ts->vdd_ana);
-		TP_LOGI("Regulator get failed vdd ret=%d\n", ret);
+		ts->vdd_ana = NULL;
+		TP_LOGI("Optional regulator get failed vdd ret=%d\n", ret);
 	}
 
 	ts->vcc_i2c = regulator_get_optional(&ts->client->dev, "vcc_i2c");
 	if (IS_ERR(ts->vcc_i2c)) {
-		ts->vcc_i2c = NULL;
 		ret = PTR_ERR(ts->vcc_i2c);
-		TP_LOGI("Regulator get failed vcc_i2c ret=%d for dual power\n",
+		ts->vcc_i2c = NULL;
+		TP_LOGI("Optional regulator get failed vcc_i2c ret=%d for dual power\n",
 			ret);
 	}
 	return 0;

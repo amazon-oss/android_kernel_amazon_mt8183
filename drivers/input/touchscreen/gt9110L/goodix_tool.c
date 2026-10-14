@@ -413,7 +413,7 @@ ssize_t goodix_tool_write(struct file *filp, const char __user *buff,
 		ret = copy_from_user(cmd_head.data,
 				     &buff[CMD_HEAD_LENGTH],
 				     min((unsigned long)cmd_head.data_len,
-				     (len - CMD_HEAD_LENGTH)));
+				     (unsigned long)(len - CMD_HEAD_LENGTH)));
 		if (ret) {
 			TP_LOGD("copy_from_user failed.\n");
 			return -EPERM;
