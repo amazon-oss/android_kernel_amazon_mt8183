@@ -180,7 +180,7 @@ void usb_hal_dpidle_request(int mode)
 	spin_unlock_irqrestore(&usb_hal_dpidle_lock, flags);
 }
 
-static bool usb_enable_clock(bool enable)
+bool usb_enable_clock(bool enable)
 {
 	static int count;
 	unsigned long flags;
@@ -976,7 +976,7 @@ reg_done:
 
 	os_printk(K_INFO, "%s-\n", __func__);
 }
-#if 1
+#ifdef CONFIG_USB_AMAZON_DOCK
 enum mt65xx_usb_extconn_type {
 	MT_USB_EXTCONN_UNKNOWN = 0,
 	MT_USB_EXTCONN_STANDARDHOST = 1,

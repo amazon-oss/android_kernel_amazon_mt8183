@@ -3198,7 +3198,9 @@ PHY_INT32 u2_slew_rate_calibration(struct u3phy_info *info);
 
 void usb_phy_savecurrent(unsigned int clk_on);
 void usb_phy_recover(unsigned int clk_on);
+#ifdef CONFIG_USB_AMAZON_DOCK
 int mt_usb_phychk_extconn(void);
+#endif
 void usb_fake_powerdown(unsigned int clk_on);
 void usb20_pll_settings(bool host, bool forceOn);
 extern u32 get_devinfo_with_index(u32 index);
@@ -3229,5 +3231,6 @@ extern void __iomem *ap_uart0_base;
 #endif
 
 extern void mtk_usb_phy_tuning(void);
+extern bool usb_enable_clock(bool enable);
 #endif
 #endif

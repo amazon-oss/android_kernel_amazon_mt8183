@@ -40,3 +40,4 @@ obj-$(CONFIG_USB_MTK_DUALMODE) += xhci-mtk-driver.o
 obj-$(CONFIG_USB_MTK_IDDIG) += usb-iddig.o
 obj-$(CONFIG_USB_C_SWITCH) += usb-typec.o
 obj-$(CONFIG_MTK_TEST_XHCI)     += xhci_test/
+obj-$(CONFIG_USB_VBUSDET_IN_GPIO) += usb-vbus-detect.o

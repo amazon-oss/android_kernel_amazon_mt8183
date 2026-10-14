@@ -783,7 +783,9 @@ extern int mt_usb_dual_role_init(struct musb *musb);
 extern bool usb_cable_connected(void);
 extern void usb_phy_savecurrent(unsigned int clk_on);
 extern void usb_phy_recover(unsigned int clk_on);
+#ifdef CONFIG_USB_AMAZON_DOCK
 extern int mt_usb_phychk_extconn(void);
+#endif
 extern void usb_fake_powerdown(unsigned int clk_on);
 extern void connection_work(struct work_struct *data);
 extern void check_ltssm_work(struct work_struct *data);
@@ -847,6 +849,8 @@ static inline int mtk_is_host_mode(void)
 extern int mu3d_force_on;
 extern void mt_usb_connect(void);
 extern void mt_usb_disconnect(void);
+extern void mt_usb_swconnect(void);
+extern void mt_usb_swdisconnect(void);
 extern void mt_usb_reconnect(void);
 extern void mt_usb_dev_off(void);
 extern void mt_usb_connect_test(int start);

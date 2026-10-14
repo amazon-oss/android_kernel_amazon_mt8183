@@ -16,7 +16,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/mu3d/drv \
              -I$(srctree)/drivers/misc/mediatek/mu3phy \
              -I$(srctree)/drivers/misc/mediatek/mu3phy/$(CONFIG_MTK_PLATFORM) \
              -I$(srctree)/drivers/misc/mediatek/usb_c/inc \
-             -I$(srctree)/drivers/misc/mediatek/base/power/include/
+             -I$(srctree)/drivers/misc/mediatek/base/power/include \
 
 ifeq ($(CONFIG_MTK_MD_DIRECT_TETHERING_SUPPORT),y)
 ccflags-y += -I$(srctree)/drivers/misc/mediatek/pkt_track/mod-pkt_track/include \
@@ -24,6 +24,10 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/pkt_track/mod-pkt_track/include 
              -I$(srctree)/drivers/usb/gadget/function \
              -I$(srctree)/drivers/misc/mediatek/eccci \
              -I$(srctree)/drivers/misc/mediatek/eccci/$(MTK_PLATFORM)
+endif
+
+ifeq ($(CONFIG_USB_VBUSDET_IN_GPIO),y)
+ccflags-y += -I$(srctree)/drivers/misc/mediatek/xhci
 endif
 
 ccflags-y += -DUSE_SSUSB_QMU

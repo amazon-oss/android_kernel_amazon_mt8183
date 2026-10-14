@@ -29,6 +29,11 @@
 #include "mtk-ssusb-hal.h"
 #endif
 
+#ifdef CONFIG_USB_VBUSDET_IN_GPIO
+#include <usb-vbus-detect.h>
+#include <mtk-phy-ext.h>
+#endif
+
 unsigned int cable_mode = CABLE_MODE_NORMAL;
 #ifdef CONFIG_MTK_UART_USB_SWITCH
 u32 port_mode = PORT_MODE_USB;
@@ -213,10 +218,33 @@ void mt_usb_connect(void)
 	os_printk(K_INFO, "%s\n", __func__);
 	issue_connection_work(CONNECTION_OPS_CONN);
 }
+void mt_usb_swconnect(void)
+{
+	os_printk(K_INFO, "%s\n", __func__);
+	if (!_mu3d_musb) {
+		os_printk(K_INFO, "_mu3d_musb = NULL\n");
+		return;
+	}
+	if (!wake_lock_active(&_mu3d_musb->usb_wakelock))
+		wake_lock(&_mu3d_musb->usb_wakelock);
+
+	musb_start(_mu3d_musb);
+}
 void mt_usb_disconnect(void)
 {
 	os_printk(K_INFO, "%s\n", __func__);
 	issue_connection_work(CONNECTION_OPS_DISC);
+}
+void mt_usb_swdisconnect(void)
+{
+	os_printk(K_INFO, "%s\n", __func__);
+	if (!_mu3d_musb) {
+		os_printk(K_INFO, "_mu3d_musb = NULL\n");
+		return;
+	}
+	musb_stop(_mu3d_musb);
+	if (wake_lock_active(&_mu3d_musb->usb_wakelock))
+		wake_unlock(&_mu3d_musb->usb_wakelock);
 }
 void mt_usb_reconnect(void)
 {
@@ -271,6 +299,32 @@ struct workqueue_struct *mt_usb_get_workqueue(void)
 #define BYPASS_PMIC_LINKAGE
 #endif
 
+#ifdef CONFIG_USB_PHYCHK_EXTCONN
+static enum charger_type mu3d_hal_get_charger_type(void)
+{
+	enum charger_type chg_type;
+#ifdef BYPASS_PMIC_LINKAGE
+	os_printk(K_INFO, "force on");
+	chg_type = STANDARD_HOST;
+#else
+	chg_type = mtk_vbusd_get_linetype();
+#endif
+	return chg_type;
+}
+
+static bool mu3d_hal_is_vbus_exist(void)
+{
+	bool vbus_exist;
+#ifdef BYPASS_PMIC_LINKAGE
+	os_printk(K_INFO, "force on");
+	vbus_exist = true;
+#else
+	vbus_exist = mtk_vbusd_vbus_status();
+#endif
+	pr_info("vbus_exist:%d\n", vbus_exist);
+	return vbus_exist;
+}
+#else
 static enum charger_type mu3d_hal_get_charger_type(void)
 {
 	enum charger_type chg_type;
@@ -301,6 +355,7 @@ static bool mu3d_hal_is_vbus_exist(void)
 	return vbus_exist;
 
 }
+#endif
 
 static struct delayed_work disconnect_check_work;
 static bool mu3d_hal_is_vbus_exist(void);
@@ -407,6 +462,50 @@ bool usb_cable_connected(void)
 	return __usb_cable_connected(CONNECTION_OPS_CHECK);
 }
 
+#ifdef CONFIG_USB_PHYCHK_EXTCONN
+static bool __usb_cable_connected(int ops)
+{
+	enum charger_type chg_type = CHARGER_UNKNOWN;
+	bool connected  = false;
+	bool vbus_exist = false;
+
+	if (mu3d_force_on) {
+		/* FORCE USB ON */
+		chg_type = _mu3d_musb->charger_mode = STANDARD_HOST;
+		vbus_exist  = true;
+		connected   = true;
+		os_printk(K_INFO, "%s type force to STANDARD_HOST\n", __func__);
+	} else {
+		/* TYPE CHECK*/
+		_mu3d_musb->charger_mode = mu3d_hal_get_charger_type();
+		chg_type = _mu3d_musb->charger_mode;
+		if (chg_type == STANDARD_HOST)
+			connected = true;
+
+		/* VBUS CHECK to avoid type miss-judge */
+		vbus_exist = mu3d_hal_is_vbus_exist();
+		os_printk(K_INFO, "%s vbus_exist=%d type=%d ops=%d\n",
+				__func__, vbus_exist, chg_type, ops);
+		if (!vbus_exist)
+			connected = false;
+
+		/* connected according to CONNECTION_OPS */
+		if (ops != CONNECTION_OPS_CHECK)
+			connected = (ops == CONNECTION_OPS_CONN ? true : false);
+	}
+
+	/* CMODE CHECK */
+	if (cable_mode == CABLE_MODE_CHRG_ONLY
+		|| (cable_mode == CABLE_MODE_HOST_ONLY
+			&& chg_type != STANDARD_HOST))
+		connected = false;
+
+	os_printk(K_INFO, "%s, connected:%d, cable_mode:%d\n",
+		  __func__, connected, cable_mode);
+	return connected;
+}
+
+#else
 static bool __usb_cable_connected(int ops)
 {
 	enum charger_type chg_type = CHARGER_UNKNOWN;
@@ -448,6 +547,7 @@ static bool __usb_cable_connected(int ops)
 	os_printk(K_INFO, "%s, connected:%d, cable_mode:%d\n", __func__, connected, cable_mode);
 	return connected;
 }
+#endif
 EXPORT_SYMBOL_GPL(usb_cable_connected);
 
 #ifdef NEVER

@@ -29,6 +29,8 @@
 #include <linux/atomic.h>
 
 #include <xhci-mtk-driver.h>
+#include "musb_core.h"
+#include <usb-vbus-detect.h>
 
 #ifdef CONFIG_USB_AMAZON_DOCK
 #include <linux/switch.h>
@@ -44,8 +46,6 @@ static struct pinctrl_state *pinctrl_iddig_init;
 static struct pinctrl_state *pinctrl_iddig_enable;
 static struct pinctrl_state *pinctrl_iddig_disable;
 
-#ifdef CONFIG_USB_MTK_OTG_SWITCH
-static bool otg_switch_state;
 
 static struct mutex otg_switch_mutex;
 static ssize_t otg_mode_show(struct device *dev,
@@ -64,12 +64,7 @@ static const struct attribute_group otg_attr_group = {
 	.attrs = otg_attributes,
 };
 
-static const struct of_device_id otg_switch_of_match[] = {
-	{.compatible = "mediatek,otg_switch"},
-	{},
-};
 
-#endif
 
 #ifdef CONFIG_USB_VBUS_GPIO
 struct platform_device *g_pdev;
@@ -91,11 +86,18 @@ enum idpin_state {
 #endif
 };
 
+enum usb_swmode {
+	DUAL_PROP_HOST = 0,
+	DUAL_PROP_DEVICE,
+	DUAL_PROP_IDLE,
+};
 static int mtk_idpin_irqnum;
 static enum idpin_state mtk_idpin_cur_stat = IDPIN_OUT;
+static enum usb_swmode mtk_usb_swmode_cur = DUAL_PROP_IDLE;
 
 static struct delayed_work mtk_xhci_delaywork;
-
+static bool manual_drd_enabled;
+static bool drvvbus_not_supported;
 #ifdef CONFIG_USB_AMAZON_DOCK
 enum dock_mode_state {
 	DOCK_NOT_PRESENT = 0,
@@ -308,6 +310,8 @@ void mtk_xhci_mode_switch(struct work_struct *work)
 		if (mtk_idpin_cur_stat == IDPIN_IN_DEVICE)
 			goto done;
 
+		mtk_vbusd_enable(false);
+
 		ret = mtk_xhci_driver_load(true);
 		if (!ret)
 			is_load = true;
@@ -316,6 +320,8 @@ void mtk_xhci_mode_switch(struct work_struct *work)
 			mtk_xhci_driver_unload(true);
 			is_load = false;
 		}
+
+		mtk_vbusd_enable(true);
 
 		/* expect next isr is for id-pin in action */
 		mtk_idpin_cur_stat = IDPIN_OUT;
@@ -354,10 +360,6 @@ static int mtk_xhci_eint_iddig_irq_en(void)
 		} else {
 			otg_iddig_isr_enable = true;
 		}
-	} else {
-#ifdef CONFIG_USB_MTK_OTG_SWITCH
-		switch_int_to_host();	/* restore ID pin interrupt */
-#endif
 	}
 	return retval;
 }
@@ -409,19 +411,26 @@ static int otg_iddig_probe(struct platform_device *pdev)
 
 	INIT_DELAYED_WORK(&mtk_xhci_delaywork, mtk_xhci_mode_switch);
 
-#ifdef CONFIG_USB_MTK_OTG_SWITCH
+
+	manual_drd_enabled = of_property_read_bool(node, "enable-manual-drd");
 #ifdef CONFIG_SYSFS
-	retval = sysfs_create_group(&pdev->dev.kobj, &otg_attr_group);
-	if (retval < 0) {
-		dev_err(&pdev->dev, "Cannot register USB bus sysfs attributes: %d\n",
-			retval);
-		return retval;
+	if (manual_drd_enabled) {
+		retval = sysfs_create_group(&pdev->dev.kobj, &otg_attr_group);
+		if (retval < 0) {
+			dev_err(&pdev->dev, "Cannot register USB bus sysfs attributes: %d\n",
+				retval);
+			return retval;
+		}
+		mutex_init(&otg_switch_mutex);
+		mt_usb_swconnect();
+		mtk_usb_swmode_cur = DUAL_PROP_DEVICE;
 	}
-	mutex_init(&otg_switch_mutex);
 #endif
-#else
-	retval = mtk_xhci_eint_iddig_irq_en();
-#endif
+	if (!manual_drd_enabled) {
+		retval = mtk_xhci_eint_iddig_irq_en();
+		mtk_vbusd_init(pdev);
+	}
+	drvvbus_not_supported = of_property_read_bool(node, "drvvbus-not-supported");
 
 #ifdef CONFIG_USB_AMAZON_DOCK
 	g_dock = devm_kzalloc(&pdev->dev, sizeof(struct dock_data), GFP_KERNEL);
@@ -447,16 +456,16 @@ static int otg_iddig_remove(struct platform_device *pdev)
 		free_irq(mtk_idpin_irqnum, NULL);
 		otg_iddig_isr_enable = false;
 	}
-
+	mtk_vbusd_denit();
 	cancel_delayed_work(&mtk_xhci_delaywork);
 	mtk_idpin_cur_stat = IDPIN_OUT;
 
 	mtk_xhci_mtk_printk(K_DEBUG, "external iddig unregister done.\n");
 
-#ifdef CONFIG_USB_MTK_OTG_SWITCH
+
 #ifdef CONFIG_SYSFS
+	if (manual_drd_enabled)
 	sysfs_remove_group(&pdev->dev.kobj, &otg_attr_group);
-#endif
 #endif
 
 #ifdef CONFIG_USB_AMAZON_DOCK
@@ -524,66 +533,59 @@ static void __exit otg_iddig_cleanup(void)
 module_exit(otg_iddig_cleanup);
 
 
-#ifdef CONFIG_USB_MTK_OTG_SWITCH
+
 static ssize_t otg_mode_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
 	if (!dev) {
 		dev_err(dev, "otg_mode_store no dev\n");
 		return 0;
 	}
-
-	return sprintf(buf, "%d\n", otg_switch_state);
+	if (mtk_usb_swmode_cur == DUAL_PROP_HOST)
+		dev_err(dev, "current mode: host\n");
+	else if (mtk_usb_swmode_cur == DUAL_PROP_DEVICE)
+		dev_err(dev, "current mode: device\n");
+	else if (mtk_usb_swmode_cur == DUAL_PROP_IDLE)
+		dev_err(dev, "current mode: idle\n");
+	return 0;
 }
 
 static ssize_t otg_mode_store(struct device *dev, struct device_attribute *attr,
 			 const char *buf, size_t count)
 {
-	unsigned int mode;
-
 	if (!dev) {
 		dev_err(dev, "otg_mode_store no dev\n");
 		return count;
 	}
 
 	mutex_lock(&otg_switch_mutex);
-	if (sscanf(buf, "%ud", &mode) == 1) {
-		if (mode == 0) {
-			mtk_xhci_mtk_printk(K_DEBUG, "otg_mode_enable start\n");
-			if (otg_switch_state == true) {
-				if (otg_iddig_isr_enable) {
-					disable_irq(mtk_idpin_irqnum);
-					irq_set_irq_type(mtk_idpin_irqnum, IRQF_TRIGGER_LOW);
-				}
-				cancel_delayed_work_sync(&mtk_xhci_delaywork);
-				if (mtk_is_host_mode() == true)
-					mtk_xhci_driver_unload(true);
-				mtk_idpin_cur_stat = IDPIN_OUT;
-
-
-				if (!IS_ERR(pinctrl_iddig_disable))
-					pinctrl_select_state(pinctrl, pinctrl_iddig_disable);
-
-				otg_switch_state = false;
-			}
-			mtk_xhci_mtk_printk(K_DEBUG, "otg_mode_enable end\n");
+	if (!strncmp(buf, "host", 4)) {
+		if (mtk_usb_swmode_cur == DUAL_PROP_IDLE) {
+			mtk_xhci_driver_load(!drvvbus_not_supported);
+			mtk_usb_swmode_cur = DUAL_PROP_HOST;
 		} else {
-			mtk_xhci_mtk_printk(K_DEBUG, "otg_mode_disable start\n");
-			if (otg_switch_state == false) {
-				otg_switch_state = true;
-				if (!IS_ERR(pinctrl_iddig_enable))
-					pinctrl_select_state(pinctrl, pinctrl_iddig_enable);
-
-				msleep(20);
-				mtk_xhci_eint_iddig_irq_en();
-			}
-			mtk_xhci_mtk_printk(K_DEBUG, "otg_mode_disable end\n");
+			dev_err(dev, "current mode is %s\n",
+				(mtk_usb_swmode_cur == DUAL_PROP_HOST)
+				? "host" : "device");
 		}
+	} else if (!strncmp(buf, "device", 6)) {
+		if (mtk_usb_swmode_cur == DUAL_PROP_IDLE) {
+			mt_usb_swconnect();
+			mtk_usb_swmode_cur = DUAL_PROP_DEVICE;
+		} else {
+			dev_err(dev, "current mode is %s\n",
+				(mtk_usb_swmode_cur == DUAL_PROP_HOST)
+				? "host" : "device");
+		}
+	} else if (!strncmp(buf, "idle", 4)) {
+		if (mtk_usb_swmode_cur == DUAL_PROP_HOST)
+			mtk_xhci_driver_unload(!drvvbus_not_supported);
+		else if (mtk_usb_swmode_cur == DUAL_PROP_DEVICE)
+			mt_usb_swdisconnect();
+
+		mtk_usb_swmode_cur = DUAL_PROP_IDLE;
 	}
+
 	mutex_unlock(&otg_switch_mutex);
 	return count;
 }
-#endif
-
-
-
 

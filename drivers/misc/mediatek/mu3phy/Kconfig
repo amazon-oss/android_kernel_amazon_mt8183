@@ -100,3 +100,15 @@ config U3_PHY_SMT_LOOP_BACK_SUPPORT
 	  verify the signal is correct. If loopback signal is
 	  corrent, it means the path from TX to RX is smooth.
 	  If unsure, say N.
+
+config USB_PHYCHK_EXTCONN
+	bool "MediaTek MUSB to detect USB external connector with phy test mode"
+	depends on PROJECT_PHY
+	select USB_VBUSDET_IN_GPIO
+	---help---
+	  To detect USB simple external connector with MTK phy test mode.
+	  invoke mt_usb_phychk_extconn to get usb external connector
+	  on the beginning of vBus detected. It will switch to phy test mode
+	  to check simple external connector, then switch back usb phy normal mode
+	  for usb device role connect.
+	  If unsure, say N.
