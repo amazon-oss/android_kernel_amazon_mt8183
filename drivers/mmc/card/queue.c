@@ -95,6 +95,10 @@ static int mmc_queue_thread(void *d)
 
 	current->flags |= PF_MEMALLOC;
 
+#ifdef CONFIG_MTEE_CMA_SECURE_MEMORY
+	set_user_nice(current, -15);
+#endif
+
 	down(&mq->thread_sem);
 	mt_bio_queue_alloc(current, q);
 

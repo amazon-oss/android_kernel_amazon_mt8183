@@ -927,6 +927,7 @@ int sd_autok(void)
 }
 EXPORT_SYMBOL(sd_autok);
 
+#if !IS_ENABLED(CONFIG_MMC_MTK_COMM_SDIO)
 int sdio_autok(void)
 {
 #if defined(CONFIG_MTK_COMBO_COMM) && !defined(MSDC_HQA)
@@ -964,6 +965,7 @@ int sdio_autok(void)
 	return 0;
 }
 EXPORT_SYMBOL(sdio_autok);
+#endif
 
 void msdc_dump_autok(struct msdc_host *host, struct seq_file *m)
 {
