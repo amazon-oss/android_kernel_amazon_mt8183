@@ -63,5 +63,6 @@ obj-$(CONFIG_IDME) += idme.o
 obj-$(CONFIG_SENSORS_TCS3400)	+= tcs3400/
 obj-$(CONFIG_SENSORS_TCS3430)	+= tcs3430/
 obj-$(CONFIG_SENSORS_BMA456)	+= bma4xy/
+obj-$(CONFIG_MOTION_CONTROL)	+= motion_controller/
 obj-$(CONFIG_SILENT_OTA)	+= silent-ota.o
 obj-y += fusb/
