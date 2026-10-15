@@ -199,6 +199,8 @@ static char *path_event_name(enum DISP_PATH_EVENT event)
 	return "unknown event";
 }
 
+static bool pq_bypassed[DISP_MODULE_NUM];
+
 static unsigned int dpmgr_is_PQ(enum DISP_MODULE_ENUM module)
 {
 	unsigned int isPQ = 0;
@@ -1131,9 +1133,10 @@ int dpmgr_path_config(disp_path_handle dp_handle, struct disp_ddp_path_config *c
 			}
 
 			if (disp_helper_get_option(DISP_OPT_BYPASS_PQ)
-			    && dpmgr_is_PQ(module_name) == 1) {
+			    && dpmgr_is_PQ(module_name) == 1 && !pq_bypassed[module_name]) {
 				if (ddp_get_module_driver(module_name)->bypass != NULL)
 					ddp_get_module_driver(module_name)->bypass(module_name, 1);
+				pq_bypassed[module_name] = true;
 			}
 		}
 	}
@@ -1313,6 +1316,7 @@ int dpmgr_path_power_off(disp_path_handle dp_handle, enum CMDQ_SWITCH encmdq)
 	mutex_lock(&c->mutex_lock);
 	for (i = 0; i < module_num; i++) {
 		module_name = modules[i];
+		pq_bypassed[module_name] = false;
 		if (ddp_get_module_driver(module_name) && ddp_get_module_driver(module_name)->power_off) {
 			ddp_get_module_driver(module_name)->power_off(module_name,
 								   encmdq ? handle->cmdqhandle : NULL);
