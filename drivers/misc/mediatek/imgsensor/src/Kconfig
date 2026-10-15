@@ -29,3 +29,10 @@ config IMGSENSOR_SUB2
   depends on SPECIFY_IMGSENSOR
   help
     Specify sub2 sensor.
+
+config IMGSENSOR_SKIP_UNSPECIFIED
+  bool "Skip image sensor slots without a custom sensor"
+  depends on SPECIFY_IMGSENSOR
+  default n
+  help
+    Don't probe any sensor on slots whose custom sensor is left empty.

@@ -215,7 +215,11 @@ enum IMGSENSOR_RETURN imgsensor_hw_power(
 		break;
 	}
 
+#ifdef CONFIG_IMGSENSOR_SKIP_UNSPECIFIED
+	if (strlen(pcustomize_sensor) <= 2 || !strstr(pcustomize_sensor, curr_sensor_name))
+#else
 	if (strlen(pcustomize_sensor) > 2 && !strstr(pcustomize_sensor, curr_sensor_name))
+#endif
 		return IMGSENSOR_RETURN_ERROR;
 #endif
 
