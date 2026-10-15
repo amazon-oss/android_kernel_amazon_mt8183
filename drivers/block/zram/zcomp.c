@@ -22,6 +22,9 @@
 #ifdef CONFIG_ZRAM_LZ4K_COMPRESS
 #include "zcomp_lz4k.h"
 #endif
+#ifdef CONFIG_ZRAM_ZSTD_COMPRESS
+#include "zcomp_zstd.h"
+#endif
 
 /*
  * single zcomp_strm backend
@@ -53,6 +56,9 @@ static struct zcomp_backend *backends[] = {
 #endif
 #ifdef CONFIG_ZRAM_LZ4K_COMPRESS
 	&zcomp_lz4k,
+#endif
+#ifdef CONFIG_ZRAM_ZSTD_COMPRESS
+	&zcomp_zstd,
 #endif
 	NULL
 };
