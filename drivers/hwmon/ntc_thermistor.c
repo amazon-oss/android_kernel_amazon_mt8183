@@ -55,6 +55,7 @@ static const struct platform_device_id ntc_thermistor_id[] = {
 	{ "b57330v2103", TYPE_B57330V2103},
 	{ "ncp03wf104", TYPE_NCPXXWF104 },
 	{ "ncp15xh103", TYPE_NCPXXXH103 },
+	{ "ncu18xh103f60rb", TYPE_NCU18XH103F60RB },
 	{ },
 };
 MODULE_DEVICE_TABLE(platform, ntc_thermistor_id);
@@ -212,6 +213,44 @@ static const struct ntc_compensation ncpXXxh103[] = {
 	{ .temp_c	= 125, .ohm	= 531 },
 };
 
+static const struct ntc_compensation ncu18xh103f60rb[] = {
+	{ .temp_c	= -40, .ohm	= 188500 },
+	{ .temp_c	= -35, .ohm	= 144300 },
+	{ .temp_c	= -30, .ohm	= 111300 },
+	{ .temp_c	= -25, .ohm	= 86560 },
+	{ .temp_c	= -20, .ohm	= 67790 },
+	{ .temp_c	= -15, .ohm	= 53460 },
+	{ .temp_c	= -10, .ohm	= 42450 },
+	{ .temp_c	= -5, .ohm	= 33930 },
+	{ .temp_c	= 0, .ohm	= 27280 },
+	{ .temp_c	= 5, .ohm	= 22070 },
+	{ .temp_c	= 10, .ohm	= 17960 },
+	{ .temp_c	= 15, .ohm	= 14700 },
+	{ .temp_c	= 20, .ohm	= 12090 },
+	{ .temp_c	= 25, .ohm	= 10000 },
+	{ .temp_c	= 30, .ohm	= 8312 },
+	{ .temp_c	= 35, .ohm	= 6942 },
+	{ .temp_c	= 40, .ohm	= 5826 },
+	{ .temp_c	= 45, .ohm	= 4911 },
+	{ .temp_c	= 50, .ohm	= 4158 },
+	{ .temp_c	= 55, .ohm	= 3536 },
+	{ .temp_c	= 60, .ohm	= 3019 },
+	{ .temp_c	= 65, .ohm	= 2588 },
+	{ .temp_c	= 70, .ohm	= 2227 },
+	{ .temp_c	= 75, .ohm	= 1924 },
+	{ .temp_c	= 80, .ohm	= 1668 },
+	{ .temp_c	= 85, .ohm	= 1451 },
+	{ .temp_c	= 90, .ohm	= 1267 },
+	{ .temp_c	= 95, .ohm	= 1110 },
+	{ .temp_c	= 100, .ohm	= 975 },
+	{ .temp_c	= 105, .ohm	= 860 },
+	{ .temp_c	= 110, .ohm	= 760 },
+	{ .temp_c	= 115, .ohm	= 674 },
+	{ .temp_c	= 120, .ohm	= 599 },
+	{ .temp_c	= 125, .ohm	= 534 },
+};
+
+
 /*
  * The following compensation table is from the specification of EPCOS NTC
  * Thermistors Datasheet
@@ -297,6 +336,8 @@ static const struct of_device_id ntc_match[] = {
 		.data = &ntc_thermistor_id[6] },
 	{ .compatible = "murata,ncp15xh103",
 		.data = &ntc_thermistor_id[7] },
+	{ .compatible = "murata,ncu18xh103f60rb",
+		.data = &ntc_thermistor_id[8] },
 
 	/* Usage of vendor name "ntc" is deprecated */
 	{ .compatible = "ntc,ncp15wb473",
@@ -627,6 +668,10 @@ static int ntc_thermistor_probe(struct platform_device *pdev)
 	case TYPE_NCPXXXH103:
 		data->comp = ncpXXxh103;
 		data->n_comp = ARRAY_SIZE(ncpXXxh103);
+		break;
+	case TYPE_NCU18XH103F60RB:
+		data->comp = ncu18xh103f60rb;
+		data->n_comp = ARRAY_SIZE(ncu18xh103f60rb);
 		break;
 	default:
 		dev_err(dev, "Unknown device type: %lu(%s)\n",
