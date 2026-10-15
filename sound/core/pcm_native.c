@@ -36,6 +36,7 @@
 #include <sound/minors.h>
 #include <linux/uio.h>
 #include <linux/delay.h>
+#include <linux/vmalloc.h>
 
 /*
  *  Compatibility
@@ -588,8 +589,16 @@ static int snd_pcm_hw_params(struct snd_pcm_substream *substream,
 		runtime->boundary *= 2;
 
 	/* clear the buffer for avoiding possible kernel info leaks */
-	if (runtime->dma_area && !substream->ops->copy)
-		memset(runtime->dma_area, 0, runtime->dma_bytes);
+	if (runtime->dma_area && !substream->ops->copy) {
+		struct vm_struct *area = is_vmalloc_addr(runtime->dma_area) ?
+				find_vm_area(runtime->dma_area) : NULL;
+
+		if (area && (area->flags & VM_IOREMAP))
+			memset_io((void __iomem *)runtime->dma_area, 0,
+				  runtime->dma_bytes);
+		else
+			memset(runtime->dma_area, 0, runtime->dma_bytes);
+	}
 
 	snd_pcm_timer_resolution_change(substream);
 	snd_pcm_set_state(substream, SNDRV_PCM_STATE_SETUP);
