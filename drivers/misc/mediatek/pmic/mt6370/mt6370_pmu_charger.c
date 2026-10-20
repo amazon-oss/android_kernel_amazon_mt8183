@@ -204,6 +204,7 @@ struct mt6370_pmu_charger_data {
 	struct pinctrl_state *sgm2541_slave;
 	struct pinctrl_state *otg_enable;
 	struct pinctrl_state *otg_disable;
+	bool load_switch;
 
 #ifdef CONFIG_MT6370_PMU_IAICR_CALIBRATION
 	int iaicr_cal_1000ma;
@@ -2484,7 +2485,7 @@ static int mt6370_enable_otg(struct charger_device *chg_dev, bool en)
 
 	dev_info(chg_data->dev, "%s: en = %d\n", __func__, en);
 
-	if (get_charger_by_name("wireless_chg")) {
+	if (chg_data->load_switch) {
 		if (en) {
 			pinctrl_select_state(chg_data->pwr_switch_pinctrl,
 					     chg_data->sgm2541_slave);
@@ -4293,10 +4294,11 @@ static inline int mt_parse_dt(struct device *dev,
 		chg_desc->aicl_err_l = 100000;
 	}
 
-	if (of_property_read_u32(np, "enable_load_switch", &val) == 0) {
-		if (val == 1)
-			pwr_switch_get_gpio_info(dev, chg_data);
-	}
+	if (of_property_read_u32(np, "enable_load_switch", &val) < 0)
+		val = 0;
+
+	if (val == 1 || strstr(saved_command_line, "androidboot.wpc.support=1"))
+		chg_data->load_switch = !pwr_switch_get_gpio_info(dev, chg_data);
 
 	chg_data->chg_desc = chg_desc;
 
