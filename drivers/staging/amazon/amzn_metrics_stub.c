@@ -25,6 +25,17 @@ int log_counter_to_vitals(int priority,
 }
 EXPORT_SYMBOL_GPL(log_counter_to_vitals);
 
+int log_timer_to_vitals_v2(int priority,
+			const char *group_id, const char *schema_id,
+			const char *domain, const char *program,
+			const char *source, const char *key,
+			long timer_value, const char *unit, int type,
+			const char *dimensions, const char *annotations)
+{
+    return 0;
+}
+EXPORT_SYMBOL_GPL(log_timer_to_vitals_v2);
+
 int minerva_metrics_log(char *buf, int max_size, char *fmt, ...)
 {
     return 0;
