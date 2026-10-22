@@ -1,0 +1,19 @@
+menu "Amazon"
+
+config AMAZON
+	bool "Amazon Drivers"
+	default N
+	---help---
+	  Enable support for various drivers needed on the Amazon Fire OS platform
+
+if AMAZON
+
+config AMAZON_LD_SWITCH
+	tristate "Amazon LD Module Switch Solution"
+	depends on TCPC_CLASS
+	---help---
+	  Say Y here if you want to enable Amazon Liquid Detection Module
+
+endif # if AMAZON
+
+endmenu
