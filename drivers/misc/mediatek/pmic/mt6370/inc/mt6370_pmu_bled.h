@@ -24,9 +24,12 @@ struct mt6370_pmu_bled_platdata {
 	uint8_t pwm_lpf_coef:2;
 	uint8_t pwm_lpf_en:1;
 	uint8_t bled_curr_mode:1;
+	uint8_t ignore_initial_bled_brightness:1;
 	uint32_t max_bled_brightness;
 	const char *bled_name;
 };
+
+extern void mt6370_bled_set_brightness(uint32_t level);
 
 /* MT6370_PMU_REG_BLEN : 0xA0 */
 #define MT6370_BLED_EN	(0x40)
