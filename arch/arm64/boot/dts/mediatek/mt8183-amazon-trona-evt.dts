@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2018 MediaTek Inc.
+ */
+
+#include "mt8183.dts"
+#include "mediatek/mt8183-amazon-trona.dtsi"
+
+/ {
+	version = "evt";
+};
+
+&led6 {
+	brightness-normalize-count = <7>;
+	brightness-normalize-table = <
+		/* <panel-id base scale def> */
+		0 450 450 77 /* Starry(BOE) */
+		1 472 472 77 /* KD(Mantix) */
+		2 434 434 77 /* KD(HSD) removed */
+		3 429 429 77 /* TG(BOE) */
+		4 445 445 77 /* ST(HSD) */
+		5 416 416 77 /* TG(BOE) removed */
+		7 450 450 77 /* KD(INX) */
+	>;
+};
+
+&odm {
+	lcm_panels {
+		lcm-phandle-list = <&lcm0>;
+	};
+};
+
+&bat_gm30 {
+#include "mediatek/bat_setting/trona_battery_table_SCUD_ATL.dtsi"
+#include "mediatek/bat_setting/trona_battery_table_SCUD_CosMX.dtsi"
+};
+
+/* wireless charger */
+&pio {
+	p9415_pins_default: p9415_pins_default {
+		irq_pin {
+			pinmux = <PINMUX_GPIO19__FUNC_GPIO19>;
+			slew-rate = <0>;
+			bias-pull-up;
+		};
+		nEN_pin {
+			pinmux = <PINMUX_GPIO80__FUNC_GPIO80>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+		epp_disable_pin {
+			pinmux = <PINMUX_GPIO18__FUNC_GPIO18>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+		pg_pin {
+			pinmux = <PINMUX_GPIO74__FUNC_GPIO74>;
+			slew-rate = <0>;
+			bias-pull-down;
+		};
+		fw_dl_ctrl {
+			pinmux = <PINMUX_GPIO9__FUNC_GPIO9>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+		sleep_pin {
+			pinmux = <PINMUX_GPIO160__FUNC_GPIO160>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+    wpc_enable: wpc_enable {
+		nEN_pin {
+			pinmux = <PINMUX_GPIO80__FUNC_GPIO80>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+    wpc_disable: wpc_disable {
+		nEN_pin {
+			pinmux = <PINMUX_GPIO80__FUNC_GPIO80>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+
+	epp_enable: epp_enable {
+		epp_disable_pin {
+			pinmux = <PINMUX_GPIO18__FUNC_GPIO18>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+	epp_disable: epp_disable {
+		epp_disable_pin {
+			pinmux = <PINMUX_GPIO18__FUNC_GPIO18>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+
+	fw_dl_enable: fw_dl_enable {
+		fw_dl_ctrl {
+			pinmux = <PINMUX_GPIO9__FUNC_GPIO9>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+
+	fw_dl_disable: fw_dl_disable {
+		fw_dl_ctrl {
+			pinmux = <PINMUX_GPIO9__FUNC_GPIO9>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+	sleep_enable: sleep_enable {
+		sleep_pin {
+			pinmux = <PINMUX_GPIO160__FUNC_GPIO160>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+	sleep_disable: sleep_disable {
+		sleep_pin {
+			pinmux = <PINMUX_GPIO160__FUNC_GPIO160>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+};
+
+&i2c3 {
+	p9415@3b {
+		compatible = "IDT,p9415";
+		reg = <0x3b>;
+
+		interrupt-parent = <&pio>;
+		interrupts = <19 IRQ_TYPE_EDGE_FALLING 19 0>,
+			<74 IRQ_TYPE_EDGE_RISING 74 0>;
+
+		pinctrl-names = "default", "wpc_enable", "wpc_disable",
+			"epp_enable", "epp_disable",
+			"fw_dl_enable", "fw_dl_disable",
+			"sleep_enable", "sleep_disable";
+		pinctrl-0 = <&p9415_pins_default>;
+		pinctrl-1 = <&wpc_enable>;
+		pinctrl-2 = <&wpc_disable>;
+		pinctrl-3 = <&epp_enable>;
+		pinctrl-4 = <&epp_disable>;
+		pinctrl-5 = <&fw_dl_enable>;
+		pinctrl-6 = <&fw_dl_disable>;
+		pinctrl-7 = <&sleep_enable>;
+		pinctrl-8 = <&sleep_disable>;
+		p9415-irq = <&pio 19 0>;
+		p9415-pg-gpio = <&pio 74 0>;
+
+		vout_10w = /bits/ 16 <9000>;
+		vout_15w = /bits/ 16 <10000>;
+
+		wpc-mivr = <4500000 4500000 4500000>;
+
+		bpp-5w-fod = /bits/ 8 <0x8a 0x3d 0x8a 0x3d
+			0x7f 0x35 0x9b 0xd
+			0x96 0x14 0x9b 0x8>;
+		epp-10w-fod = /bits/ 8 <0x88 0x46 0x8c 0x46
+			0x8c 0x46 0x96 0xe
+			0x94 0x16 0x92 0x21>;
+		bpp-plus-15w-fod = /bits/ 8 <0x8a 0x3d 0x8a 0x3d
+			0x7f 0x35 0x9b 0xd
+			0x96 0x14 0x9b 0x8>;
+
+		throttle_threshold = <44>;
+		throttle_hysteresis_threshold = <42>;
+
+		bootmode = <&chosen>;
+		status = "disabled";
+	};
+};
+/* wireless charger end */

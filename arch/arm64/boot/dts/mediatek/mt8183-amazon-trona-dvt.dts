@@ -1,0 +1,878 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2018 MediaTek Inc.
+ */
+
+#include "mt8183.dts"
+#include "mediatek/mt8183-amazon-trona.dtsi"
+
+/ {
+	version = "dvt";
+};
+
+&odm {
+	lcm1:lcm@1 {
+		compatible = "novatek,nt36523";
+		lcm_common_resource = <&lcm_common_resource>;
+		lcm_common_vcc1v8-supply = <&mt_pmic_vrf18_ldo_reg>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lcm_gpio_defalut_cfg>;
+		status = "okay";
+	};
+	lcm2:lcm@2 {
+		compatible = "focal,ft8201ab";
+		lcm_common_resource = <&lcm_common_resource>;
+		lcm_common_vcc1v8-supply = <&mt_pmic_vrf18_ldo_reg>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&lcm_gpio_defalut_cfg>;
+		status = "okay";
+	};
+	lcm_panels {
+		lcm-phandle-list = <&lcm0>, <&lcm1>, <&lcm2>;
+	};
+};
+
+&i2c0 {
+	novatek@62 {
+		compatible = "novatek,NVT-ts";
+		reg = <0x62>;
+		status = "okay";
+		lcm_common_resource = <&lcm_common_resource>;
+		lcm_common_vcc1v8-supply = <&mt_pmic_vrf18_ldo_reg>;
+		novatek,irq-gpio = <&pio 1 0x00>;
+		/* MP */
+		novatek,mp-support-csv;
+		pinctrl-names = "nvt_i2c0_suspend", "nvt_i2c0_rusume";
+		pinctrl-0 = <&i2c0_pins_suspend>;
+		pinctrl-1 = <&i2c0_pins_resume>;
+	};
+};
+
+&pio {
+	i2c0_pins_suspend: i2c0_pins_suspend {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO82__FUNC_GPIO82>,
+				 <PINMUX_GPIO83__FUNC_GPIO83>;
+			bias-pull-down;
+		};
+	};
+
+	i2c0_pins_resume: i2c0_pins_resume {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO82__FUNC_SDA0>,
+				 <PINMUX_GPIO83__FUNC_SCL0>;
+			bias-pull-up;
+		};
+	};
+};
+
+&pio {
+	liquid_id_pin_default: liquid_id_pin_default {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO53__FUNC_GPIO53>;
+			slew-rate = <0>;
+			bias-disable;
+		};
+	};
+
+	board_id_1_default: board_id_1 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO13__FUNC_GPIO13>;
+			slew-rate = <0>;
+			bias-disable;
+		};
+	};
+
+	board_id_2_default: board_id_2 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO14__FUNC_GPIO14>;
+			slew-rate = <0>;
+			bias-disable;
+		};
+	};
+
+	board_id_3_default: board_id_3 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO15__FUNC_GPIO15>;
+			slew-rate = <0>;
+			bias-disable;
+		};
+	};
+
+	/* Battery_ID|Battery_NTC SWITCH GPIO Settings */
+	adcsw3_switch_init: adcsw3_init {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO77__FUNC_GPIO77>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+	adcsw3_switch_battery_id: switch_battery_id {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO77__FUNC_GPIO77>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+	adcsw3_switch_battery_ntc: switch_battery_ntc {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO77__FUNC_GPIO77>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+};
+
+&odm {
+	liquid_id {
+		compatible = "amzn,liquid_id_pin";
+		liquid_id_pin = <&pio 53 0>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&liquid_id_pin_default>;
+	};
+
+	board_id {
+		compatible = "amzn,board_id_pin";
+		boardid_1 = <&pio 13 0>;
+		boardid_2 = <&pio 14 0>;
+		boardid_3 = <&pio 15 0>;
+		pinctrl-names = "board_id_1", "board_id_2", "board_id_3";
+		pinctrl-0 = <&board_id_1_default>;
+		pinctrl-1 = <&board_id_2_default>;
+		pinctrl-2 = <&board_id_3_default>;
+	};
+
+	adcsw3_switch_ctrl {
+		compatible = "amzn,adcsw3_switch_ctrl";
+		pinctrl-names = "adcsw3_init", "switch_battery_id",
+			"switch_battery_ntc";
+		pinctrl-0 = <&adcsw3_switch_init>;
+		pinctrl-1 = <&adcsw3_switch_battery_id>;
+		pinctrl-2 = <&adcsw3_switch_battery_ntc>;
+	};
+};
+
+&bat_gm30 {
+#include "mediatek/bat_setting/trona_battery_table_SCUD_ATL.dtsi"
+#include "mediatek/bat_setting/trona_battery_table_SCUD_CosMX.dtsi"
+};
+
+/* wireless charger */
+&pio {
+	p9415_pins_default: p9415_pins_default {
+		irq_pin {
+			pinmux = <PINMUX_GPIO19__FUNC_GPIO19>;
+			slew-rate = <0>;
+			bias-pull-up;
+		};
+		nEN_pin {
+			pinmux = <PINMUX_GPIO80__FUNC_GPIO80>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+		epp_disable_pin {
+			pinmux = <PINMUX_GPIO18__FUNC_GPIO18>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+		pg_pin {
+			pinmux = <PINMUX_GPIO74__FUNC_GPIO74>;
+			slew-rate = <0>;
+			bias-pull-down;
+		};
+		fw_dl_ctrl {
+			pinmux = <PINMUX_GPIO9__FUNC_GPIO9>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+		sleep_pin {
+			pinmux = <PINMUX_GPIO160__FUNC_GPIO160>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+    wpc_enable: wpc_enable {
+		nEN_pin {
+			pinmux = <PINMUX_GPIO80__FUNC_GPIO80>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+    wpc_disable: wpc_disable {
+		nEN_pin {
+			pinmux = <PINMUX_GPIO80__FUNC_GPIO80>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+
+	epp_enable: epp_enable {
+		epp_disable_pin {
+			pinmux = <PINMUX_GPIO18__FUNC_GPIO18>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+	epp_disable: epp_disable {
+		epp_disable_pin {
+			pinmux = <PINMUX_GPIO18__FUNC_GPIO18>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+
+	fw_dl_enable: fw_dl_enable {
+		fw_dl_ctrl {
+			pinmux = <PINMUX_GPIO9__FUNC_GPIO9>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+
+	fw_dl_disable: fw_dl_disable {
+		fw_dl_ctrl {
+			pinmux = <PINMUX_GPIO9__FUNC_GPIO9>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+	sleep_enable: sleep_enable {
+		sleep_pin {
+			pinmux = <PINMUX_GPIO160__FUNC_GPIO160>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+	sleep_disable: sleep_disable {
+		sleep_pin {
+			pinmux = <PINMUX_GPIO160__FUNC_GPIO160>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+};
+
+&i2c3 {
+	p9415@3b {
+		compatible = "IDT,p9415";
+		reg = <0x3b>;
+
+		interrupt-parent = <&pio>;
+		interrupts = <19 IRQ_TYPE_EDGE_FALLING 19 0>,
+			<74 IRQ_TYPE_EDGE_RISING 74 0>;
+
+		pinctrl-names = "default", "wpc_enable", "wpc_disable",
+			"epp_enable", "epp_disable",
+			"fw_dl_enable", "fw_dl_disable",
+			"sleep_enable", "sleep_disable";
+		pinctrl-0 = <&p9415_pins_default>;
+		pinctrl-1 = <&wpc_enable>;
+		pinctrl-2 = <&wpc_disable>;
+		pinctrl-3 = <&epp_enable>;
+		pinctrl-4 = <&epp_disable>;
+		pinctrl-5 = <&fw_dl_enable>;
+		pinctrl-6 = <&fw_dl_disable>;
+		pinctrl-7 = <&sleep_enable>;
+		pinctrl-8 = <&sleep_disable>;
+		p9415-irq = <&pio 19 0>;
+		p9415-pg-gpio = <&pio 74 0>;
+
+		vout_10w = /bits/ 16 <9000>;
+		vout_15w = /bits/ 16 <10000>;
+
+		wpc-mivr = <4500000 4500000 4500000>;
+
+		bpp-5w-fod = /bits/ 8 <0x8C 0x3A 0x7F 0x00
+			0x7C 0x39 0x93 0x16
+			0x99 0x5 0xA7 0xD6>;
+		epp-10w-fod = /bits/ 8 <0x8E 0x44 0x7F 0x0
+			0x7F 0x0 0x8D 0x2B
+			0x93 0xA 0x97 0xEE>;
+		bpp-plus-15w-fod = /bits/ 8 <0x76 0x54 0x8c 0x46
+			0x8c 0x46 0x93 0xee
+			0x97 0xd8 0x91 0x0>;
+
+		throttle_threshold = <44>;
+		throttle_hysteresis_threshold = <42>;
+
+		bootmode = <&chosen>;
+		status = "disabled";
+	};
+};
+/* wireless charger end */
+
+/ {
+	/* amazon virtual sensor */
+	/*
+	 * Virtual sensor
+	 * select_device: Decide to register which thermal_zone device
+	 * 3: register to thermal_zone20
+	 */
+
+	vs4: vs4 {
+		status = "disabled";
+		compatible = "amazon,vs4", "simple-bus";
+
+		virtual_sensor@3{
+			compatible = "amazon,virtual_sensor-thermal";
+			pinctrl-names = "default", "switch_wpc_ntc", "switch_emmc_ntc";
+			pinctrl-0 = <&switch_pin_default>;
+			pinctrl-1 = <&switch_wpc_ntc>;
+			pinctrl-2 = <&switch_emmc_ntc>;
+			dev_id = <3>;
+			num_trips = <3>;
+			mode = <0>;
+			polling_delay = <0>;
+			governor_name = "virtual_sensor";
+			num_tbps = <3>;
+			temp = <669 1000 1230 60000 60000 60000 60000 60000 60000 60000 60000 60000>;
+			type = <0 0 0 0 0 0 0 0 0 0 0 0>;
+			hyst = <0 0 0 0 0 0 0 0 0 0 0 0>;
+			num_cdevs = <1>;
+			cdev_names = "wpc_bcct1";
+		};
+
+		wpc_bcct@1 {
+			compatible = "amazon,virtual_sensor_cooler";
+			type = "wpc_bcct1";
+			state = <0>;
+			max_state = <12>;
+			level = <10000>;
+			max_level = <15000>;
+			thermal_cooler_id = <4>;
+			levels = <0 0 0 0 0 0 0 0 0 0 0 0>;
+		};
+
+		thermistor3 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,alpha = <10>;
+			thermal_sensor,weight = <1000>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <3>;
+			select_device = <3>;
+		};
+	};
+
+	vs5: vs5 {
+		status = "okay";
+		compatible = "amazon,vs5_wire", "simple-bus";
+
+		virtual_sensor@4 {
+			compatible = "amazon,virtual_sensor-thermal";
+			dev_id = <4>;
+			num_trips = <0>;
+			mode = <0>;
+			polling_delay = <10000>;
+			governor_name = "virtual_sensor";
+			num_tbps = <3>; /* number of thermal bind params */
+			temp = <200000 200000 200000 200000 200000 200000
+				200000 200000 200000 200000 200000 200000>;
+			type = <1 1 1 1 1 1 1 1 1 1 1 1>;
+			hyst = <0 0 0 0 0 0 0 0 0 0 0 0>;
+			num_cdevs = <0>;
+			rise_rate_periods = <12>;
+			rise_rate_interval = <5000>;
+		};
+
+		/* Virtual sensor thermistors
+		* Top speaker
+		* Sensor       alpha  offset   weight
+		* mtktsAP      0.033  -0.703    6.200
+		* mtktsbtsmdpa 0.154   0.000   -2.888
+		* mtktsPCB3    0.080   0.000   16.650
+		* mtktsbattery 0.017   0.000   -8.820
+		* mtktspmic    0.017   0.000   -9.747
+		*/
+		mtktsAP5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <33>;
+			thermal_sensor,offset = <703>;
+			thermal_sensor,offset_invert = <1>;
+			thermal_sensor,weight = <6200>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <2>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+
+		mtktsbtsmdpa5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <154>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <2888>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <1>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+
+		mtktsPCB3VS5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <80>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <16650>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <3>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+
+		mtktsbattery5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <17>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <8820>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <1>;
+			aux_channel_num = <0>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+
+		mtktspmic5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <17>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <9747>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <3>;
+			aux_channel_num = <0>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+	};
+
+	vs5_wpc: vs5_wpc {
+		status = "disabled";
+		compatible = "amazon,vs5_wpc", "simple-bus";
+
+		virtual_sensor@4 {
+			compatible = "amazon,virtual_sensor-thermal";
+			dev_id = <4>;
+			num_trips = <0>;
+			mode = <0>;
+			polling_delay = <10000>;
+			governor_name = "virtual_sensor";
+			num_tbps = <3>; /* number of thermal bind params */
+			temp = <200000 200000 200000 200000 200000 200000
+				200000 200000 200000 200000 200000 200000>;
+			type = <1 1 1 1 1 1 1 1 1 1 1 1>;
+			hyst = <0 0 0 0 0 0 0 0 0 0 0 0>;
+			num_cdevs = <0>;
+			rise_rate_periods = <12>;
+			rise_rate_interval = <5000>;
+		};
+
+		/* Virtual sensor thermistors
+		* Top speaker
+		* Sensor       alpha  offset   weight
+		* mtktsAP      0.033   2.804  -12.268
+		* mtktsbtsmdpa 0.033   0.000   -6.797
+		* mtktsPCB3    0.033   0.000   13.829
+		* mtktsbattery 0.033   0.000   -4.267
+		* mtktspmic    0.080   0.000    8.851
+		*/
+		mtktsAP5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <33>;
+			thermal_sensor,offset = <2804>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <12268>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <2>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+
+		mtktsbtsmdpa5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <33>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <6797>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <1>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+
+		mtktsPCB3VS5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <33>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <13829>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <3>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+
+		mtktsbattery5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <33>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <4267>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <1>;
+			aux_channel_num = <0>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+
+		mtktspmic5 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <80>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <8851>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <3>;
+			aux_channel_num = <0>;
+			select_device = <4>;
+			ema,n_param = <0>;
+		};
+	};
+
+	vs6: vs6 {
+		status = "okay";
+		compatible = "amazon,vs6_wire", "simple-bus";
+
+		virtual_sensor@5 {
+			compatible = "amazon,virtual_sensor-thermal";
+			dev_id = <5>;
+			num_trips = <0>;
+			mode = <0>;
+			polling_delay = <10000>;
+			governor_name = "virtual_sensor";
+			num_tbps = <3>; /* number of thermal bind params */
+			temp = <200000 200000 200000 200000 200000 200000
+				200000 200000 200000 200000 200000 200000>;
+			type = <1 1 1 1 1 1 1 1 1 1 1 1>;
+			hyst = <0 0 0 0 0 0 0 0 0 0 0 0>;
+			num_cdevs = <0>;
+			rise_rate_periods = <12>;
+			rise_rate_interval = <5000>;
+		};
+
+		/* Virtual sensor thermistors
+		* Bottom speaker
+		* Sensor       alpha  offset   weight
+		* mtktsAP      0.017  -4.626  -12.474
+		* mtktsbtsmdpa 0.154   0.000    2.025
+		* mtktsPCB3    0.033   0.000   19.327
+		* mtktsbattery 0.033   0.000   -0.514
+		* mtktspmic    0.017   0.000   -4.057
+		*/
+		mtktsAP6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <17>;
+			thermal_sensor,offset = <4626>;
+			thermal_sensor,offset_invert = <1>;
+			thermal_sensor,weight = <12474>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <2>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+
+		mtktsbtsmdpa6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <154>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <2025>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <1>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+
+		mtktsPCB3VS6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <33>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <19327>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <3>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+
+		mtktsbattery6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <33>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <514>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <1>;
+			aux_channel_num = <0>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+
+		mtktspmic6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <17>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <4057>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <3>;
+			aux_channel_num = <0>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+	};
+
+	vs6_wpc: vs6_wpc {
+		status = "disabled";
+		compatible = "amazon,vs6_wpc", "simple-bus";
+
+		virtual_sensor@5 {
+			compatible = "amazon,virtual_sensor-thermal";
+			dev_id = <5>;
+			num_trips = <0>;
+			mode = <0>;
+			polling_delay = <10000>;
+			governor_name = "virtual_sensor";
+			num_tbps = <3>; /* number of thermal bind params */
+			temp = <200000 200000 200000 200000 200000 200000
+				200000 200000 200000 200000 200000 200000>;
+			type = <1 1 1 1 1 1 1 1 1 1 1 1>;
+			hyst = <0 0 0 0 0 0 0 0 0 0 0 0>;
+			num_cdevs = <0>;
+			rise_rate_periods = <12>;
+			rise_rate_interval = <5000>;
+		};
+
+		/* Virtual sensor thermistors
+		* Bottom speaker
+		* Sensor       alpha  offset   weight
+		* mtktsAP      0.033  22.696   -2.910
+		* mtktsbtsmdpa 0.033   0.000   -4.421
+		* mtktsPCB3    0.080   0.000   24.381
+		* mtktsbattery 0.080   0.000   -3.512
+		* mtktspmic    0.080   0.000  -12.030
+		*/
+		mtktsAP6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <33>;
+			thermal_sensor,offset = <22696>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <2910>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <2>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+
+		mtktsbtsmdpa6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <33>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <4421>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <1>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+
+		mtktsPCB3VS6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <80>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <24381>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <5>;
+			aux_channel_num = <3>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+
+		mtktsbattery6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <80>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <3512>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <1>;
+			aux_channel_num = <0>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+
+		mtktspmic6 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <80>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <12030>;
+			thermal_sensor,weight_invert = <1>;
+			thermal_sensor_id = <3>;
+			aux_channel_num = <0>;
+			select_device = <5>;
+			ema,n_param = <0>;
+		};
+	};
+
+	vs7: vs7 {
+		status = "okay";
+		compatible = "amazon,vs7", "simple-bus";
+
+		virtual_sensor@6 {
+			compatible = "amazon,virtual_sensor-thermal";
+			dev_id = <6>;
+			num_trips = <0>;
+			mode = <0>;
+			polling_delay = <10000>;
+			governor_name = "virtual_sensor";
+			num_tbps = <3>; /* number of thermal bind params */
+			temp = <200000 200000 200000 200000 200000 200000
+				200000 200000 200000 200000 200000 200000>;
+			type = <1 1 1 1 1 1 1 1 1 1 1 1>;
+			hyst = <0 0 0 0 0 0 0 0 0 0 0 0>;
+			num_cdevs = <0>;
+			rise_rate_periods = <12>;
+			rise_rate_interval = <5000>;
+			rise_rate_avg_samples = <1>; /* equal 1 actually no average */
+		};
+
+		ibus7 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <1000>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <1000>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <8>; /* VS_THERMAL_SENSOR_IBUS */
+			aux_channel_num = <0>;
+			select_device = <6>;
+			ema,n_param = <12>;
+		};
+	};
+
+	vs8: vs8 {
+		status = "okay";
+		compatible = "amazon,vs8", "simple-bus";
+
+		virtual_sensor@7 {
+			compatible = "amazon,virtual_sensor-thermal";
+			dev_id = <7>;
+			num_trips = <0>;
+			mode = <0>;
+			polling_delay = <10000>;
+			governor_name = "virtual_sensor";
+			num_tbps = <3>; /* number of thermal bind params */
+			temp = <200000 200000 200000 200000 200000 200000
+				200000 200000 200000 200000 200000 200000>;
+			type = <1 1 1 1 1 1 1 1 1 1 1 1>;
+			hyst = <0 0 0 0 0 0 0 0 0 0 0 0>;
+			num_cdevs = <0>;
+			rise_rate_periods = <12>;
+			rise_rate_interval = <5000>;
+			rise_rate_avg_samples = <1>; /* equal 1 actually no average */
+		};
+
+		ibat8 {
+			compatible = "amazon,virtual_sensor_thermal_sensor";
+			thermal_sensor,alpha = <1000>;
+			thermal_sensor,offset = <0>;
+			thermal_sensor,offset_invert = <0>;
+			thermal_sensor,weight = <1000>;
+			thermal_sensor,weight_invert = <0>;
+			thermal_sensor_id = <9>; /* VS_THERMAL_SENSOR_IBAT */
+			aux_channel_num = <0>;
+			select_device = <7>;
+			ema,n_param = <12>;
+		};
+	};
+};
+
+&pio {
+	/* eMMC_NTC|WPC_NTC SWITCH GPIO Settings */
+	switch_pin_default: switch_pin_default {
+		switch_ntc_pin {
+			pinmux = <PINMUX_GPIO47__FUNC_GPIO47>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+
+	switch_wpc_ntc: switch_wpc_ntc {
+		switch_ntc_pin {
+			pinmux = <PINMUX_GPIO47__FUNC_GPIO47>;
+			slew-rate = <1>;
+			output-high;
+			bias-disable;
+		};
+	};
+
+	switch_emmc_ntc: switch_emmc_ntc {
+		switch_ntc_pin {
+			pinmux = <PINMUX_GPIO47__FUNC_GPIO47>;
+			slew-rate = <1>;
+			output-low;
+			bias-disable;
+		};
+	};
+};
+
+&dualals1 {
+		cali_compen_20 = <1050>;
+		cali_compen_400 = <1098>;
+};
+
+&stk8baxx {
+	range = <4>;
+};
+
+&pmic_clock_buffer_ctrl {
+	xowcn-gpios=<&pio 7 0>;
+};
