@@ -32,6 +32,20 @@ config BACKLIGHT_SUPPORT_LM3697
 	  Set n to disable.
 	  Charge pump driver for external backlight.
 
+config BACKLIGHT_RESUME_SYNC_TO_LCM
+	bool "sync resume timing with lcm"
+	default n
+	---help---
+	  Set y to support.
+	  Set n to disable.
+
+config NORMALIZE_PANEL_BRIGHTNESS_SUPPORT
+	tristate "normalize backlight brightness"
+	default n
+	---help---
+	  Support brightness scaling of LED backlight, adapt different panel manufacturers to adajust
+	  the led brightness to reach same display effect.
+
 config LEDS_MT6357
 	tristate "LED Support for Mediatek MT6357 PMIC"
 	depends on LEDS_CLASS

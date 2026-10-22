@@ -42,6 +42,10 @@ static unsigned int backlight_PWM_div_hal = CLK_DIV1;
 #include "ddp_pwm.h"
 #include "mtkfb.h"
 
+#ifdef CONFIG_MT6370_PMU_BLED
+extern void mt6370_bled_set_brightness(uint32_t level);
+#endif
+
 //#define MET_USER_EVENT_SUPPORT
 #ifdef MET_USER_EVENT_SUPPORT
 #include <mt-plat/met_drv.h>
@@ -169,6 +173,114 @@ void mt_set_bl_frequency(unsigned int freq)
 	bl_frequency_hal = freq;
 }
 
+#ifdef CONFIG_NORMALIZE_PANEL_BRIGHTNESS_SUPPORT
+#define CUST_MAX_PANEL_NUM (10)
+#define CUST_NORM_PARAM_SIZE (4)
+unsigned int leds_normalize_enable;
+static unsigned int leds_chosen_id = 0xFF;
+static unsigned int leds_norm_table[CUST_NORM_PARAM_SIZE * CUST_MAX_PANEL_NUM];
+static unsigned int leds_norm_cnt;
+static unsigned int leds_norm_def;
+static unsigned int leds_norm_alg_base;
+static unsigned int leds_norm_alg_scale;
+
+static int led_parse_normalize_dts(const struct device_node *led_node)
+{
+	int i, ret;
+
+	if (!led_node) {
+		pr_err("Invalid DTS node!\n");
+		return -1;
+	}
+
+	ret = of_property_read_u32(led_node, "brightness-normalize-enable",
+				   &leds_normalize_enable);
+	if (ret) {
+		pr_err("DTS not found LED normalize enable!\n");
+		return -1;
+	}
+
+	ret = of_property_read_u32(led_node, "brightness-normalize-count",
+				   &leds_norm_cnt);
+	if (ret || leds_norm_cnt > CUST_MAX_PANEL_NUM) {
+		pr_err("DTS not found LED panel count(%d)!\n", leds_norm_cnt);
+		return -1;
+	}
+
+	ret = of_property_read_u32_array(led_node,
+					 "brightness-normalize-table",
+					 leds_norm_table,
+					 leds_norm_cnt * CUST_NORM_PARAM_SIZE);
+	if (ret) {
+		pr_err("DTS not found LED normalize table!\n");
+		return -1;
+	}
+
+	ret = of_property_read_u32(led_node, "chosen-id", &leds_chosen_id);
+	if (ret || (leds_chosen_id > leds_norm_cnt)) {
+		pr_err("DTS not found LED panel-id(%d)!\n", leds_chosen_id);
+		return -1;
+	}
+
+	pr_debug("normalization params: panel(%d) enable(%d), coeffs:\n",
+		 leds_chosen_id, leds_normalize_enable);
+	for (i = 0; i < leds_norm_cnt; i++)
+		pr_debug("%d %d %d %d\n",
+			 leds_norm_table[i * CUST_NORM_PARAM_SIZE],
+			 leds_norm_table[i * CUST_NORM_PARAM_SIZE + 1],
+			 leds_norm_table[i * CUST_NORM_PARAM_SIZE + 2],
+			 leds_norm_table[i * CUST_NORM_PARAM_SIZE + 3]);
+
+	return 0;
+}
+
+static unsigned int led_normalize_brightness_level(unsigned int level)
+{
+	static int matched;
+	int i;
+
+	if (!leds_normalize_enable)
+		return level;
+
+	if (!matched) {
+		for (i = 0; i < ARRAY_SIZE(leds_norm_table);
+		     i += CUST_NORM_PARAM_SIZE) {
+			if (leds_norm_table[i] == leds_chosen_id) {
+				leds_norm_alg_base = leds_norm_table[i + 1];
+				leds_norm_alg_scale = leds_norm_table[i + 2];
+				leds_norm_def = leds_norm_table[i + 3];
+				matched = 1;
+				pr_err("Apply brightness normalization param: base/scale=%d/%d, def=%d, chosen-id=%d\n",
+				       leds_norm_alg_base, leds_norm_alg_scale,
+				       leds_norm_def, leds_chosen_id);
+				break;
+			}
+		}
+		if (i >= ARRAY_SIZE(leds_norm_table)) {
+			pr_debug("No matched normalization params found on panel(%d), ignore.\n",
+				 leds_chosen_id);
+			return level;
+		}
+	}
+
+	if (leds_norm_alg_scale == 0 || leds_norm_alg_base == 0) {
+		pr_err("Invalid brightness normalization params (%d,%d) on panel(%d), ignore.\n",
+		       leds_norm_alg_base, leds_norm_alg_scale,
+		       leds_chosen_id);
+		return level;
+	}
+
+	if (level == 0)
+		level = 0;
+	else if (level * leds_norm_alg_base < leds_norm_alg_scale)
+		level = 1;
+	else
+		level = level * leds_norm_alg_base / leds_norm_alg_scale;
+
+	return level;
+}
+#endif
+
 struct cust_mt65xx_led *get_cust_led_dtsi(void)
 {
 	struct device_node *led_node = NULL;
@@ -264,6 +376,16 @@ struct cust_mt65xx_led *get_cust_led_dtsi(void)
 			} else
 				pr_info
 				    ("led dts can't get pwm config\n");
+
+#ifdef CONFIG_NORMALIZE_PANEL_BRIGHTNESS_SUPPORT
+			if (strncmp(pled_dtsi[i].name, "lcd-backlight",
+				    16) == 0) {
+				ret = led_parse_normalize_dts(led_node);
+				if (ret)
+					pr_err("%s fail to get normalize params from dts!\n",
+					       pled_dtsi[i].name);
+			}
+#endif
 
 			switch (pled_dtsi[i].mode) {
 			case MT65XX_LED_MODE_CUST_LCM:
@@ -623,6 +745,9 @@ unsigned int mt_show_pwm_register(unsigned int addr)
 int mt_brightness_set_pmic(enum mt65xx_led_pmic pmic_type,
 	u32 level, u32 div)
 {
+#ifdef CONFIG_MT6370_PMU_BLED
+	mt6370_bled_set_brightness(level);
+#else
 	static bool first_time = true;
 
 	pr_debug("PMIC#%d:%d\n", pmic_type, level);
@@ -653,6 +778,7 @@ int mt_brightness_set_pmic(enum mt65xx_led_pmic pmic_type,
 		return 0;
 	}
 	mutex_unlock(&leds_pmic_mutex);
+#endif
 	return -1;
 }
 
@@ -769,6 +895,11 @@ void mt_mt65xx_led_set(struct led_classdev *led_cdev, enum led_brightness level)
 	    container_of(led_cdev, struct mt65xx_led_data, cdev);
 	/* unsigned long flags; */
 	/* spin_lock_irqsave(&leds_lock, flags); */
+
+#ifdef CONFIG_NORMALIZE_PANEL_BRIGHTNESS_SUPPORT
+	/* backlight brightness normalize */
+	level = led_normalize_brightness_level(level);
+#endif
 
 #ifdef CONFIG_MTK_AAL_SUPPORT
 	if (led_data->level != level) {

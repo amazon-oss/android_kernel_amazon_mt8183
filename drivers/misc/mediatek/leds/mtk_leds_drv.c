@@ -48,10 +48,29 @@ static unsigned int bl_div = CLK_DIV1;
 static unsigned int div_array[PWM_DIV_NUM];
 struct mt65xx_led_data *g_leds_data[MT65XX_LED_TYPE_TOTAL];
 
+#define BRIGHTNESS_MAX_LIMIT 255
+
 #ifdef CONFIG_BACKLIGHT_SUPPORT_LP8557
 static unsigned int last_level1 = 102;
 static struct i2c_client *g_client;
 static int I2C_SET_FOR_BACKLIGHT  = 350;
+#endif
+
+#ifdef CONFIG_BACKLIGHT_RESUME_SYNC_TO_LCM
+static unsigned int g_last_level = 1;
+
+static void mt65xx_led_resume_sync(const char *name, unsigned int level)
+{
+	if (strcmp(name, "lcd-backlight") == 0) {
+		if (level == 0)
+			pr_debug("close the power\n");
+		if (!g_last_level && level) {
+			pr_debug("open the power\n");
+			mdelay(180);
+		}
+		g_last_level = level;
+	}
+}
 #endif
 
 
@@ -103,6 +122,10 @@ int setMaxbrightness(int max_level, int enable)
 #if !defined(CONFIG_MTK_AAL_SUPPORT)
 	struct cust_mt65xx_led *cust_led_list = mt_get_cust_led_list();
 
+	/* update enable variable value here because it didn't maintain from caller */
+	enable = (max_level == BRIGHTNESS_MAX_LIMIT) ? 0 : 1;
+	pr_info("requested limit=%d enable=%d current limit=%d\n",
+		max_level, enable, limit);
 	mutex_lock(&bl_level_limit_mutex);
 	if (enable == 1) {
 		limit_flag = 1;
@@ -123,7 +146,7 @@ int setMaxbrightness(int max_level, int enable)
 		}
 	} else {
 		limit_flag = 0;
-		limit = 255;
+		limit = BRIGHTNESS_MAX_LIMIT;
 		mutex_unlock(&bl_level_limit_mutex);
 
 		if (current_level != 0) {
@@ -221,6 +244,7 @@ static void mt65xx_led_set(struct led_classdev *led_cdev,
 		if (limit_flag == 0) {
 			last_level = level;
 		} else {
+			last_level = level;
 			if (limit < current_level) {
 				level = limit;
 				pr_debug
@@ -252,6 +276,9 @@ static void mt65xx_led_set(struct led_classdev *led_cdev,
 		last_level1 = level;
 	}
 	gpio_free(I2C_SET_FOR_BACKLIGHT);
+#endif
+#ifdef CONFIG_BACKLIGHT_RESUME_SYNC_TO_LCM
+	mt65xx_led_resume_sync(led_data->cust.name, level);
 #endif
 	mt_mt65xx_led_set(led_cdev, level);
 #ifdef CONFIG_BACKLIGHT_SUPPORT_LP8557
@@ -334,6 +361,9 @@ int mt65xx_leds_brightness_set(enum mt65xx_led_type type,
 	gpio_free(I2C_SET_FOR_BACKLIGHT);
 #endif
 
+#ifdef CONFIG_BACKLIGHT_RESUME_SYNC_TO_LCM
+	mt65xx_led_resume_sync(cust_led_list[type].name, level);
+#endif
 	val = mt65xx_led_set_cust(&cust_led_list[type], level);
 #ifdef CONFIG_BACKLIGHT_SUPPORT_LP8557
 	if (strcmp(cust_led_list[type].name, "lcd-backlight") == 0) {
@@ -430,6 +460,48 @@ static int led_i2c_remove(struct i2c_client *client)
 	return 0;
 }
 #endif
+#ifdef CONTROL_BL_TEMPERATURE
+static ssize_t thermal_brightness_show(struct device *dev,
+				       struct device_attribute *attr,
+				       char *buf)
+{
+	return sprintf(buf, "%u\n", current_level);
+}
+static DEVICE_ATTR_RO(thermal_brightness);
+
+static ssize_t thermal_limit_brightness_show(struct device *dev,
+					     struct device_attribute *attr,
+					     char *buf)
+{
+	return sprintf(buf, "%u\n", limit);
+}
+static DEVICE_ATTR_RO(thermal_limit_brightness);
+#endif
+
+#ifdef CONFIG_NORMALIZE_PANEL_BRIGHTNESS_SUPPORT
+static ssize_t normalize_enable_show(struct device *dev,
+				     struct device_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%d\n", leds_normalize_enable);
+}
+
+static ssize_t normalize_enable_store(struct device *dev,
+				      struct device_attribute *attr,
+				      const char *buf, size_t size)
+{
+	unsigned int val;
+	int ret;
+
+	ret = kstrtouint(buf, 0, &val);
+	if (ret)
+		return ret;
+	leds_normalize_enable = val ? 1 : 0;
+
+	return size;
+}
+static DEVICE_ATTR_RW(normalize_enable);
+#endif
+
 /****************************************************************************
  * driver functions
  ***************************************************************************/
@@ -437,6 +509,10 @@ static int mt65xx_leds_probe(struct platform_device *pdev)
 {
 	int i;
 	int ret;
+#if defined(CONTROL_BL_TEMPERATURE) || \
+	defined(CONFIG_NORMALIZE_PANEL_BRIGHTNESS_SUPPORT)
+	int rc;
+#endif
 	struct cust_mt65xx_led *cust_led_list = mt_get_cust_led_list();
 
 	if (!cust_led_list) {
@@ -483,11 +559,29 @@ static int mt65xx_leds_probe(struct platform_device *pdev)
 		if (ret)
 			goto err;
 
+#ifdef CONTROL_BL_TEMPERATURE
+		if (strcmp(g_leds_data[i]->cdev.name, "lcd-backlight") == 0) {
+			rc = device_create_file(g_leds_data[i]->cdev.dev,
+					&dev_attr_thermal_brightness);
+			if (rc)
+				pr_debug("create thermal_brightness failed\n");
+			rc = device_create_file(g_leds_data[i]->cdev.dev,
+					&dev_attr_thermal_limit_brightness);
+			if (rc)
+				pr_debug("create thermal_limit_brightness failed\n");
+		}
+#endif
+#ifdef CONFIG_NORMALIZE_PANEL_BRIGHTNESS_SUPPORT
+		rc = device_create_file(g_leds_data[i]->cdev.dev,
+					&dev_attr_normalize_enable);
+		if (rc)
+			pr_debug("create normalize_enable failed\n");
+#endif
 	}
 #ifdef CONTROL_BL_TEMPERATURE
 
 	last_level = 0;
-	limit = 255;
+	limit = BRIGHTNESS_MAX_LIMIT;
 	limit_flag = 0;
 	current_level = 0;
 	pr_debug
@@ -556,7 +650,7 @@ static void mt65xx_leds_shutdown(struct platform_device *pdev)
 			/* break; */
 
 		case MT65XX_LED_MODE_PMIC:
-			pr_debug("not support set brightness through pmic!!1\n");
+			mt_brightness_set_pmic(g_leds_data[i]->cust.data, 0, 0);
 			break;
 		case MT65XX_LED_MODE_CUST_LCM:
 			pr_debug("Backlight control through LCM!!1\n");

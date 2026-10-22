@@ -23,3 +23,6 @@ extern int backlight_brightness_set(int level);
 #define backlight_brightness_set(level) do { } while (0)
 #endif
 extern int disp_bls_set_max_backlight(unsigned int level);
+#ifdef CONFIG_NORMALIZE_PANEL_BRIGHTNESS_SUPPORT
+extern unsigned int leds_normalize_enable;
+#endif
