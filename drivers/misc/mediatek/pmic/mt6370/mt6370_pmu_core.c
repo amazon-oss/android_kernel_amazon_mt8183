@@ -13,6 +13,9 @@
 
 #include "inc/mt6370_pmu.h"
 #include "inc/mt6370_pmu_core.h"
+#ifdef CONFIG_MT6370_SUPPORT_SYSCORE
+#include <linux/syscore_ops.h>
+#endif
 
 #define MT6370_PMU_CORE_DRV_VERSION	"1.0.1_MTK"
 
@@ -177,6 +180,24 @@ static int mt6370_pmu_core_reset(struct mt6370_pmu_core_data *core_data)
 				    MT6370_PMU_REG_DBCTRL2, 0x32);
 }
 
+#ifdef CONFIG_MT6370_SUPPORT_SYSCORE
+static struct mt6370_pmu_core_data *g_core_data;
+
+static void mt6370_pmu_core_syscore_shutdown(void)
+{
+	int ret;
+
+	ret = mt6370_pmu_core_reset(g_core_data);
+	if (ret < 0)
+		dev_err(g_core_data->dev, "pmu core reset fail\n");
+	dev_info(g_core_data->dev, "pmu core shutdown.\n");
+}
+
+static struct syscore_ops mt6370_syscore_ops = {
+	.shutdown = mt6370_pmu_core_syscore_shutdown,
+};
+#endif
+
 static int mt6370_pmu_core_probe(struct platform_device *pdev)
 {
 	struct mt6370_pmu_core_platdata *pdata = dev_get_platdata(&pdev->dev);
@@ -211,12 +232,18 @@ static int mt6370_pmu_core_probe(struct platform_device *pdev)
 	core_data->chip = dev_get_drvdata(pdev->dev.parent);
 	core_data->dev = &pdev->dev;
 	platform_set_drvdata(pdev, core_data);
+#ifdef CONFIG_MT6370_SUPPORT_SYSCORE
+	g_core_data = core_data;
+#endif
 
 	ret = mt6370_pmu_core_init_register(core_data);
 	if (ret < 0)
 		goto out_init_reg;
 
 	mt6370_pmu_core_irq_register(pdev);
+#ifdef CONFIG_MT6370_SUPPORT_SYSCORE
+	register_syscore_ops(&mt6370_syscore_ops);
+#endif
 	dev_info(&pdev->dev, "%s successfully\n", __func__);
 	return 0;
 out_init_reg:
@@ -233,6 +260,7 @@ static int mt6370_pmu_core_remove(struct platform_device *pdev)
 	return 0;
 }
 
+#ifndef CONFIG_MT6370_SUPPORT_SYSCORE
 static void mt6370_pmu_core_shutdown(struct platform_device *pdev)
 {
 	struct mt6370_pmu_core_data *core_data = platform_get_drvdata(pdev);
@@ -242,6 +270,7 @@ static void mt6370_pmu_core_shutdown(struct platform_device *pdev)
 	if (ret < 0)
 		dev_err(core_data->dev, "pmu core reset fail\n");
 }
+#endif
 
 static const struct of_device_id mt_ofid_table[] = {
 	{ .compatible = "mediatek,mt6370_pmu_core", },
@@ -263,7 +292,9 @@ static struct platform_driver mt6370_pmu_core = {
 	},
 	.probe = mt6370_pmu_core_probe,
 	.remove = mt6370_pmu_core_remove,
+#ifndef CONFIG_MT6370_SUPPORT_SYSCORE
 	.shutdown = mt6370_pmu_core_shutdown,
+#endif
 	.id_table = mt_id_table,
 };
 module_platform_driver(mt6370_pmu_core);
