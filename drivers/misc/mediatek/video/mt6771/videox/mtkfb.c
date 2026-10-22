@@ -164,6 +164,7 @@ unsigned int PanDispSettingDirty;
 unsigned int PanDispSettingApplied;
 unsigned int need_esd_check;
 unsigned int lcd_fps = 6000;
+static unsigned int cabc_mode = CABC_OFF;
 wait_queue_head_t screen_update_wq;
 char mtkfb_lcm_name[256] = { 0 };
 #if defined(CONFIG_MTK_DUAL_DISPLAY_SUPPORT) && \
@@ -406,6 +407,8 @@ int mtkfb_set_backlight_mode(unsigned int mode)
 		goto end;
 
 	/* DISP_SetBacklight_mode(mode); */
+	cabc_mode = mode;
+	primary_display_setbacklight_mode(mode);
 end:
 	sem_flipping_cnt++;
 	sem_early_suspend_cnt++;
@@ -1979,16 +1982,65 @@ static struct fb_ops mtkfb1_ops = {
  * ---------------------------------------------------------------
  */
 
+static ssize_t mtkfb_backlight_mode_show(struct device *dev,
+					 struct device_attribute *attr,
+					 char *buf)
+{
+	int cnt;
+
+	switch (cabc_mode) {
+	case CABC_OFF:
+		cnt = snprintf(buf, PAGE_SIZE, "off\n");
+		break;
+	case CABC_STILL:
+		cnt = snprintf(buf, PAGE_SIZE, "still\n");
+		break;
+	case CABC_MOVIE:
+		cnt = snprintf(buf, PAGE_SIZE, "mov\n");
+		break;
+	default:
+		cnt = 0;
+	}
+
+	return cnt;
+}
+
+static ssize_t mtkfb_backlight_mode_store(struct device *dev,
+					  struct device_attribute *attr,
+					  const char *buf, size_t size)
+{
+	if (strncmp(buf, "off", 3) == 0)
+		mtkfb_set_backlight_mode(CABC_OFF);
+	else if (strncmp(buf, "still", 5) == 0)
+		mtkfb_set_backlight_mode(CABC_STILL);
+	else if (strncmp(buf, "mov", 3) == 0)
+		mtkfb_set_backlight_mode(CABC_MOVIE);
+	else
+		return -EINVAL;
+
+	return size;
+}
+static DEVICE_ATTR(backlight_mode, 0660,
+	mtkfb_backlight_mode_show, mtkfb_backlight_mode_store);
+
 static int mtkfb_register_sysfs(struct mtkfb_device *fbdev)
 {
-	NOT_REFERENCED(fbdev);
+	struct device *dev = fbdev->dev;
+	int r = 0;
 
-	return 0;
+	r = device_create_file(dev, &dev_attr_backlight_mode);
+	if (r)
+		dev_err(dev, "%s: Error, fail to create set_backlight_mode\n",
+			__func__);
+
+	return r;
 }
 
 static void mtkfb_unregister_sysfs(struct mtkfb_device *fbdev)
 {
-	NOT_REFERENCED(fbdev);
+	struct device *dev = fbdev->dev;
+
+	device_remove_file(dev, &dev_attr_backlight_mode);
 }
 
 /*

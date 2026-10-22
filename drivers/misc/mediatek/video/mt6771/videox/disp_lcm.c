@@ -1500,6 +1500,27 @@ int disp_lcm_set_backlight(struct disp_lcm_handle *plcm,
 	return 0;
 }
 
+int disp_lcm_set_backlight_mode(struct disp_lcm_handle *plcm, int mode)
+{
+	struct LCM_DRIVER *lcm_drv = NULL;
+
+	DISPFUNC();
+	if (!_is_lcm_inited(plcm)) {
+		DISPERR("lcm_drv is null\n");
+		return -1;
+	}
+
+	lcm_drv = plcm->drv;
+	if (lcm_drv->set_backlight_mode) {
+		lcm_drv->set_backlight_mode(mode);
+	} else {
+		DISPERR("ERROR, lcm_drv->set_backlight_mode is null\n");
+		return -1;
+	}
+
+	return 0;
+}
+
 int disp_lcm_ioctl(struct disp_lcm_handle *plcm, enum LCM_IOCTL ioctl,
 		   unsigned int arg)
 {

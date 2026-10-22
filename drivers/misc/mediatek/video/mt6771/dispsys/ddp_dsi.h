@@ -206,6 +206,17 @@ int dsi_basic_irq_enable(enum DISP_MODULE_ENUM module, void *cmdq);
 extern int mipi_clk_change(int msg, int en);
 unsigned int _is_power_on_status(enum DISP_MODULE_ENUM module);
 
+void ddp_dsi_write_lcm_register_cmdq(enum DISP_MODULE_ENUM module,
+				     struct cmdqRecStruct *cmdq,
+				     struct LCM_setting_table_V4 *para_tbl,
+				     unsigned int index,
+				     unsigned char force_update);
+int ddp_dsi_read_cabc_cmdq(enum DISP_MODULE_ENUM module,
+			   cmdqBackupSlotHandle *read_Slot,
+			   struct cmdqRecStruct *cmdq_trigger_handle,
+			   struct LCM_setting_table_V4 *para_tbl,
+			   unsigned int index);
+
 #ifdef __cplusplus
 }
 #endif

@@ -403,6 +403,18 @@ int primary_display_get_original_width(void);
 int primary_display_get_original_height(void);
 int primary_display_lcm_ATA(void);
 int primary_display_setbacklight(unsigned int level);
+int primary_display_setbacklight_mode(unsigned int mode);
+struct LCM_setting_table_V4;
+void primary_display_write_lcm_cmdq(struct LCM_setting_table_V4 *para_tbl,
+				    unsigned int size,
+				    unsigned char force_update);
+int primary_display_read_lcm_cmdq(struct LCM_setting_table_V4 *para_tbl,
+				  unsigned int size,
+				  unsigned char force_update);
+int write_lcm_lp_by_cmdq(struct LCM_setting_table_V4 *para_tbl,
+			 unsigned int size, unsigned char force_update);
+int read_lcm_lp_by_cmdq(struct LCM_setting_table_V4 *para_tbl,
+			unsigned int size, unsigned char force_update);
 int primary_display_pause(PRIMARY_DISPLAY_CALLBACK callback,
 			  unsigned int user_data);
 int primary_display_switch_dst_mode(int mode);

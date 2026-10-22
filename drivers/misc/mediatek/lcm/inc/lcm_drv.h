@@ -19,6 +19,13 @@
 
 /* common enumerations */
 
+enum E_CABC_MODE {
+	CABC_OFF = 0,
+	CABC_MOVIE = 1,
+	CABC_STILL = 2,
+	CABC_UI = 3
+};
+
 enum LCM_TYPE {
 	LCM_TYPE_DBI = 0,
 	LCM_TYPE_DPI,
@@ -930,6 +937,14 @@ struct LCM_setting_table_V3 {
 	unsigned char para_list[128];
 };
 
+struct LCM_setting_table_V4 {
+	unsigned char id;
+	unsigned char cmd;
+	unsigned char count;
+	unsigned char para_list[128];
+	unsigned int flag;
+};
+
 /*
  * dtype	---- data type
  * vc		---- virtual channel
@@ -961,6 +976,10 @@ struct LCM_UTIL_FUNCS {
 	unsigned int (*read_data)(void);
 
 	void (*dsi_set_cmdq_V3)(struct LCM_setting_table_V3 *para_list,
+			unsigned int size, unsigned char force_update);
+	void (*dsi_set_cmdq_V4)(struct LCM_setting_table_V4 *para_list,
+			unsigned int size, unsigned char force_update);
+	int (*dsi_get_cmdq_V4)(struct LCM_setting_table_V4 *para_list,
 			unsigned int size, unsigned char force_update);
 	void (*dsi_set_cmdq_V2)(unsigned int cmd, unsigned char count,
 			unsigned char *para_list, unsigned char force_update);
