@@ -269,13 +269,9 @@ struct tcpc_ops {
 	int (*retransmit)(struct tcpc_device *tcpc);
 #endif	/* CONFIG_USB_PD_RETRY_CRC_DISCARD */
 
-#ifdef CONFIG_TYPEC_CAP_FORCE_DISCHARGE
-#ifdef CONFIG_TCPC_FORCE_DISCHARGE_IC
-	int (*set_force_discharge)(struct tcpc_device *tcpc, bool en, int mv);
-#endif	/* CONFIG_TCPC_FORCE_DISCHARGE_IC */
-#endif	/* CONFIG_TYPEC_CAP_FORCE_DISCHARGE */
-
 #endif	/* CONFIG_USB_POWER_DELIVERY */
+
+	int (*set_force_discharge)(struct tcpc_device *tcpc, bool en, int mv);
 };
 
 #define TCPC_VBUS_SOURCE_0V		(0)

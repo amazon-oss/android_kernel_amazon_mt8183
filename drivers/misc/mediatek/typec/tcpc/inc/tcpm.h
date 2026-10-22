@@ -863,6 +863,9 @@ extern int tcpm_typec_set_custom_hv(
 extern int tcpm_typec_role_swap(
 	struct tcpc_device *tcpc);
 
+extern int tcpm_typec_set_discharge(
+	struct tcpc_device *tcpc, bool en);
+
 extern int tcpm_typec_change_role(
 	struct tcpc_device *tcpc, uint8_t typec_role);
 
@@ -1351,6 +1354,12 @@ static inline int tcpm_typec_set_custom_hv(
 
 static inline int tcpm_typec_role_swap(
 	struct tcpc_device *tcpc)
+{
+	return TCPM_ERROR_NO_IMPLEMENT;
+}
+
+static inline int tcpm_typec_set_discharge(
+	struct tcpc_device *tcpc, bool en)
 {
 	return TCPM_ERROR_NO_IMPLEMENT;
 }

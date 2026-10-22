@@ -243,6 +243,18 @@ int tcpm_typec_role_swap(struct tcpc_device *tcpc)
 #endif /* CONFIG_TYPEC_CAP_ROLE_SWAP */
 }
 
+int tcpm_typec_set_discharge(struct tcpc_device *tcpc, bool en)
+{
+	int ret = TCPM_ERROR_NO_SUPPORT;
+
+	tcpci_lock_typec(tcpc);
+	if (tcpc->ops->set_force_discharge)
+		ret = tcpc->ops->set_force_discharge(tcpc, en, 0);
+	tcpci_unlock_typec(tcpc);
+
+	return ret;
+}
+
 int tcpm_typec_change_role(
 	struct tcpc_device *tcpc, uint8_t typec_role)
 {

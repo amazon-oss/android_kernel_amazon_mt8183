@@ -1306,6 +1306,21 @@ static int mt6370_set_bist_test_mode(struct tcpc_device *tcpc, bool en)
 }
 #endif /* CONFIG_USB_POWER_DELIVERY */
 
+static int mt6370_force_discharge_control(struct tcpc_device *tcpc,
+					  bool en, int mv)
+{
+	int data;
+
+	data = mt6370_i2c_read8(tcpc, TCPC_V10_REG_POWER_CTRL);
+	if (data < 0)
+		return data;
+
+	data &= ~TCPC_V10_REG_FORCE_DISC_EN;
+	data |= en ? TCPC_V10_REG_FORCE_DISC_EN : 0;
+
+	return mt6370_i2c_write8(tcpc, TCPC_V10_REG_POWER_CTRL, data);
+}
+
 static struct tcpc_ops mt6370_tcpc_ops = {
 	.init = mt6370_tcpc_init,
 	.alert_status_clear = mt6370_alert_status_clear,
@@ -1320,6 +1335,7 @@ static struct tcpc_ops mt6370_tcpc_ops = {
 	.set_low_rp_duty = mt6370_set_low_rp_duty,
 	.set_vconn = mt6370_set_vconn,
 	.deinit = mt6370_tcpc_deinit,
+	.set_force_discharge = mt6370_force_discharge_control,
 
 #ifdef CONFIG_TCPC_LOW_POWER_MODE
 	.is_low_power_mode = mt6370_is_low_power_mode,
