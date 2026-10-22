@@ -73,6 +73,11 @@ endif
 ifeq ($(CONFIG_TOUCHSCREEN_MTK_GT5688),y)
 obj-$(CONFIG_TOUCHSCREEN_MTK)		+= mediatek/
 endif
+ifneq ($(filter y,$(CONFIG_TOUCHSCREEN_FTS) $(CONFIG_TOUCHSCREEN_NT36523)),)
+ifeq ($(filter mediatek/,$(obj-y)),)
+obj-$(CONFIG_TOUCHSCREEN_MTK)		+= mediatek/
+endif
+endif
 obj-$(CONFIG_TOUCHSCREEN_MTK_NT36572_COMMON)   +=  nt36572_common/
 obj-$(CONFIG_TOUCHSCREEN_MIGOR)		+= migor_ts.o
 obj-$(CONFIG_TOUCHSCREEN_MMS114)	+= mms114.o
