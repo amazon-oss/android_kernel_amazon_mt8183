@@ -29,6 +29,13 @@ config MT6370_PMU_CHARGER_TYPE_DETECT
 	  Say Y here to enable support for
 	  MT6370 charger type detect instead of using PMIC.
 
+config MT6370_PMU_IAICR_CALIBRATION
+	bool "MT6370 IAICR calibration"
+	depends on MT6370_PMU_CHARGER
+	default n
+	help
+	  Enable mt6370 IAICR calibration.
+
 config MT6370_PMU_FLED
 	bool "MT6370 PMU FLED Part"
 	depends on LEDS_CLASS && MFD_MT6370_PMU

@@ -18,6 +18,7 @@
 #include <linux/workqueue.h>
 #include <linux/math64.h>
 #include <linux/regulator/driver.h>
+#include <linux/pinctrl/consumer.h>
 
 #include <mt-plat/mtk_boot.h>
 #include <mtk_musb.h>
@@ -36,6 +37,12 @@
 #include <linux/reboot.h>
 
 #define MT6370_PMU_CHARGER_DRV_VERSION	"1.1.30_MTK"
+
+#define THRESHOLD_ENABLE_HIGHER_OCP	(2500*1000)
+
+#ifdef CONFIG_MT6370_PMU_IAICR_CALIBRATION
+#define IDME_OF_IAICR_CAL	"/idme/iaicr"
+#endif
 
 static bool dbg_log_en;
 module_param(dbg_log_en, bool, 0644);
@@ -107,10 +114,14 @@ struct mt6370_pmu_charger_desc {
 	u32 mivr;
 	u32 cv;
 	u32 ieoc;
+	u32 vrech;
 	u32 safety_timer;
 	u32 ircmp_resistor;
 	u32 ircmp_vclamp;
 	u32 dc_wdt;
+	u32 aicl_vth_offset;
+	u32 aicl_err_h;
+	u32 aicl_err_l;
 	u32 lbp_hys_sel;
 	u32 lbp_dt;
 	u32 bc12_sel;
@@ -186,6 +197,21 @@ struct mt6370_pmu_charger_data {
 
 	bool pp_en;
 	union power_supply_propval *old_propval;
+
+	struct pinctrl *pwr_switch_pinctrl;
+	struct pinctrl_state *pwr_switch_default;
+	struct pinctrl_state *sgm2541_auto;
+	struct pinctrl_state *sgm2541_slave;
+	struct pinctrl_state *otg_enable;
+	struct pinctrl_state *otg_disable;
+
+#ifdef CONFIG_MT6370_PMU_IAICR_CALIBRATION
+	int iaicr_cal_1000ma;
+	int iaicr_cal_1800ma;
+	int iaicr_cal_3000ma;
+	bool support_iaicr_cal;
+	bool enable_iaicr_cal;
+#endif
 };
 
 /* These default values will be used if there's no property in dts */
@@ -1391,6 +1417,48 @@ static int mt6370_enable_jeita(struct mt6370_pmu_charger_data *chg_data,
 	return ret;
 }
 
+static int mt6370_enable_higher_ocp(struct mt6370_pmu_charger_data *chg_data,
+	bool en)
+{
+	int ret = 0;
+
+	dev_info(chg_data->dev, "%s: en = %d\n", __func__, en);
+	ret = (en ? mt6370_pmu_reg_set_bit : mt6370_pmu_reg_clr_bit)
+		(chg_data->chip, MT6370_PMU_REG_CHGCTRL13,
+		MT6370_MASK_HIGHER_OCP);
+
+	return ret;
+}
+
+static int __mt6370_set_vrech(struct mt6370_pmu_charger_data *chg_data,
+	u32 vrech)
+{
+	int ret = 0;
+	u8 reg_vrech;
+
+	reg_vrech = mt6370_find_closest_reg_value(
+		MT6370_VRECHG_MIN,
+		MT6370_VRECHG_MAX,
+		MT6370_VRECHG_STEP,
+		MT6370_VRECHG_NUM,
+		vrech
+	);
+	dev_info(chg_data->dev, "%s: vrech = %d (0x%02x)\n",
+		__func__, vrech, reg_vrech);
+
+	ret = mt6370_pmu_reg_update_bits(
+		chg_data->chip,
+		MT6370_PMU_REG_CHGCTRL11,
+		MT6370_MASK_VRECHG,
+		reg_vrech << MT6370_SHIFT_VRECHG
+	);
+
+	if (ret < 0)
+		dev_err(chg_data->dev, "%s: set vrech fail\n", __func__);
+
+	return ret;
+}
+
 static int mt6370_set_aicl_vth(struct mt6370_pmu_charger_data *chg_data,
 	u32 aicl_vth)
 {
@@ -1506,6 +1574,7 @@ static inline int mt6370_post_aicl_measure(struct charger_device *chg_dev,
 	return 0;
 }
 
+#define HW_AICL_ERROR_THRESHOLD_UA 1500000
 static int __mt6370_run_aicl(struct mt6370_pmu_charger_data *chg_data)
 {
 	int ret = 0;
@@ -1531,7 +1600,7 @@ static int __mt6370_run_aicl(struct mt6370_pmu_charger_data *chg_data)
 		goto out;
 
 	/* Check if there's a suitable AICL_VTH */
-	aicl_vth = mivr + 200000;
+	aicl_vth = mivr + chg_data->chg_desc->aicl_vth_offset;
 	if (aicl_vth > MT6370_AICL_VTH_MAX) {
 		dev_info(chg_data->dev, "%s: no suitable VTH, vth = %d\n",
 			__func__, aicl_vth);
@@ -1583,6 +1652,11 @@ static int __mt6370_run_aicl(struct mt6370_pmu_charger_data *chg_data)
 	dev_info(chg_data->dev, "%s: aicc post val = %d\n", __func__, aicr);
 
 skip_post_aicl:
+	if (aicr > HW_AICL_ERROR_THRESHOLD_UA)
+		aicr -= chg_data->chg_desc->aicl_err_h;
+	else
+		aicr -= chg_data->chg_desc->aicl_err_l;
+
 	chg_data->aicr_limit = aicr;
 	dev_info(chg_data->dev, "%s: OK, aicr upper bound = %dmA\n", __func__,
 		aicr / 1000);
@@ -2156,6 +2230,158 @@ static int mt6370_get_aicr(struct charger_device *chg_dev, u32 *aicr)
 	return ret;
 }
 
+#ifdef CONFIG_MT6370_PMU_IAICR_CALIBRATION
+static char *idme_get_iaicr_cal(void)
+{
+	struct device_node *ap = NULL;
+	char *iaicr_cal = NULL;
+
+	ap = of_find_node_by_path(IDME_OF_IAICR_CAL);
+	if (ap) {
+		iaicr_cal = (char *)of_get_property(ap, "value", NULL);
+		pr_info("%s: iaicr_cal %s\n", __func__, iaicr_cal);
+	} else {
+		pr_info("%s: Not find node %s.\n", __func__, IDME_OF_IAICR_CAL);
+	}
+
+	return iaicr_cal;
+}
+
+static void correct_iaicr_cal_data(int *iaicr_cal, int target_iaicr)
+{
+	int ma = *iaicr_cal;
+	int max_cal = 0;
+
+	/* Max. variation of mt6370 is ~14%. Calculate the corresponding
+	 * max. calibration value.
+	 */
+	max_cal = mult_frac(target_iaicr, 14, 100);
+	max_cal = roundup(max_cal, 50);
+
+	ma = clamp(ma, 0, max_cal);
+	*iaicr_cal = roundup(ma, 50);
+}
+
+static void mt6370_update_iaicr_cal_value(
+	struct mt6370_pmu_charger_data *chg_data)
+{
+	struct mt6370_pmu_chip *chip = NULL;
+	struct device *dev = NULL;
+
+	char *iaicr_cal = NULL;
+	char buf[24] = { 0 };
+	char *sepstr = NULL;
+	char *sepdata = NULL;
+	int err;
+	int iaicr_cal_1000ma = 0;
+	int iaicr_cal_1800ma = 0;
+	int iaicr_cal_3000ma = 0;
+
+	chip = chg_data->chip;
+	dev = chip->dev;
+
+	chg_data->iaicr_cal_1000ma = 0;
+	chg_data->iaicr_cal_1800ma = 0;
+	chg_data->iaicr_cal_3000ma = 0;
+	chg_data->support_iaicr_cal = false;
+	chg_data->enable_iaicr_cal = false;
+
+	iaicr_cal = idme_get_iaicr_cal();
+	if (iaicr_cal == NULL) {
+		/* There is no IAICR calibration data. */
+		dev_err(dev, "%s: Not support IAICR calibration.\n", __func__);
+		return;
+	}
+
+	/* IAICR calibration data is found. */
+	dev_info(dev, "%s: IAICR calibration raw data: %s\n",
+		__func__, iaicr_cal);
+
+	strlcpy(buf, iaicr_cal, sizeof(buf));
+
+	sepstr = buf;
+
+	sepdata = strsep(&sepstr, ",");
+	if (sepdata == NULL || sepstr == NULL) {
+		dev_err(dev, "%s: Not find calibration data.\n", __func__);
+		goto out;
+	}
+	chg_data->support_iaicr_cal = true;
+	chg_data->enable_iaicr_cal = true;
+
+	err = kstrtoint(sepdata, 10, &iaicr_cal_1000ma);
+	if (err)
+		dev_err(dev, "%s: Can't parse IAICR calibration value for 1A\n",
+			__func__);
+	else
+		correct_iaicr_cal_data(&iaicr_cal_1000ma, 1000);
+
+	sepdata = strsep(&sepstr, ",");
+	if (sepdata == NULL || sepstr == NULL) {
+		dev_err(dev, "%s: Not find calibration data for 1.8A.\n",
+			__func__);
+		goto out;
+	}
+	err = kstrtoint(sepdata, 10, &iaicr_cal_1800ma);
+	if (err)
+		dev_err(dev, "%s: Can't parse IAICR calibration value for 1.8A\n",
+			__func__);
+	else
+		correct_iaicr_cal_data(&iaicr_cal_1800ma, 1800);
+
+	err = kstrtoint(sepstr, 10, &iaicr_cal_3000ma);
+	if (err)
+		dev_err(dev, "%s: Can't parse IAICR calibration value for 3A\n",
+			__func__);
+	else
+		correct_iaicr_cal_data(&iaicr_cal_3000ma, 3000);
+
+	chg_data->iaicr_cal_1000ma = iaicr_cal_1000ma;
+	chg_data->iaicr_cal_1800ma = iaicr_cal_1800ma;
+	chg_data->iaicr_cal_3000ma = iaicr_cal_3000ma;
+
+	dev_info(dev, "%s: Parsed IAICR calibration value:%d %d %d\n", __func__,
+		iaicr_cal_1000ma, iaicr_cal_1800ma, iaicr_cal_3000ma);
+out:
+	return;
+}
+
+static void mt6370_calibrate_aicr(struct mt6370_pmu_charger_data *chg_data,
+	uint32_t *uA)
+{
+	struct device *dev = chg_data->chip->dev;
+	uint32_t ma, calibrated_ma;
+
+	/* IAICR calibration is not enabled. */
+	if (!chg_data->support_iaicr_cal || !chg_data->enable_iaicr_cal ||
+		(*uA <= 500000))
+		return;
+
+	ma = clamp((int)*uA, MT6370_AICR_MIN, MT6370_AICR_MAX)/1000;
+
+	/* calculate calibrated ma */
+	ma = roundup(ma, 50);
+	calibrated_ma = mult_frac(ma,
+		(1800 + chg_data->iaicr_cal_1800ma), 1800);
+	calibrated_ma = roundup(calibrated_ma, 50);
+
+	calibrated_ma = min((int)calibrated_ma, MT6370_AICR_MAX/1000);
+
+	*uA = calibrated_ma * 1000;
+	dev_info(dev, "%s: ma:%d %d uA:%d\n", __func__, ma, calibrated_ma, *uA);
+}
+
+static int __maybe_unused mt6370_enable_input_current_limit_calibration(
+	struct charger_device *chg_dev, bool enable)
+{
+	struct mt6370_pmu_charger_data *chg_data =
+		dev_get_drvdata(&chg_dev->dev);
+	if (chg_data->support_iaicr_cal)
+		chg_data->enable_iaicr_cal = enable;
+	return 0;
+}
+#endif
+
 static int mt6370_set_aicr(struct charger_device *chg_dev, u32 uA)
 {
 	int ret = 0;
@@ -2163,6 +2389,9 @@ static int mt6370_set_aicr(struct charger_device *chg_dev, u32 uA)
 		dev_get_drvdata(&chg_dev->dev);
 
 	mutex_lock(&chg_data->aicr_access_lock);
+#ifdef CONFIG_MT6370_PMU_IAICR_CALIBRATION
+	mt6370_calibrate_aicr(chg_data, &uA);
+#endif
 	ret = __mt6370_set_aicr(chg_data, uA);
 	mutex_unlock(&chg_data->aicr_access_lock);
 
@@ -2222,6 +2451,9 @@ static int mt6370_set_otg_current_limit(struct charger_device *chg_dev, u32 uA)
 	struct mt6370_pmu_charger_data *chg_data =
 		dev_get_drvdata(&chg_dev->dev);
 
+	if (get_charger_by_name("wireless_chg"))
+		return ret;
+
 	/* Set higher OC threshold */
 	for (reg_ilimit = 0;
 	     reg_ilimit < ARRAY_SIZE(mt6370_otg_oc_threshold) - 1; reg_ilimit++)
@@ -2251,6 +2483,39 @@ static int mt6370_enable_otg(struct charger_device *chg_dev, bool en)
 	u8 lg_slew_rate = en ? 0x7C : 0x73;
 
 	dev_info(chg_data->dev, "%s: en = %d\n", __func__, en);
+
+	if (get_charger_by_name("wireless_chg")) {
+		if (en) {
+			pinctrl_select_state(chg_data->pwr_switch_pinctrl,
+					     chg_data->sgm2541_slave);
+			mdelay(3);
+			pinctrl_select_state(chg_data->pwr_switch_pinctrl,
+					     chg_data->otg_enable);
+		} else {
+			struct tcpc_device *tcpc;
+
+			pinctrl_select_state(chg_data->pwr_switch_pinctrl,
+					     chg_data->otg_disable);
+
+			/* To ensure that usb_otg_en level is low. */
+			tcpc = tcpc_dev_get_by_name("type_c_port0");
+
+			if (tcpc != NULL)
+				tcpm_typec_set_discharge(tcpc, true);
+
+			msleep(50);
+
+			if (tcpc != NULL)
+				tcpm_typec_set_discharge(tcpc, false);
+
+			pinctrl_select_state(chg_data->pwr_switch_pinctrl,
+					     chg_data->sgm2541_auto);
+		}
+
+		dev_info(chg_data->dev,
+			 "OTG is powered by vsys on wpc configuration.\n");
+		return ret;
+	}
 
 	mt6370_enable_hidden_mode(chg_data, true);
 
@@ -2833,6 +3098,41 @@ static int mt6370_get_min_aicr(struct charger_device *chg_dev, u32 *uA)
 {
 	*uA = 100000;
 	return 0;
+}
+
+static int __maybe_unused mt6370_enable_ir_comp(struct charger_device *chg_dev,
+						 bool en)
+{
+	struct mt6370_pmu_charger_data *chg_data =
+				dev_get_drvdata(&chg_dev->dev);
+	struct mt6370_pmu_charger_desc *chg_desc = chg_data->chg_desc;
+	int ret = 0, ircmp_resistor, ircmp_vclamp;
+
+	if (en) {
+		ircmp_resistor = chg_desc->ircmp_resistor;
+		ircmp_vclamp = chg_desc->ircmp_vclamp;
+	} else {
+		ircmp_resistor = 0;
+		ircmp_vclamp = 0;
+	}
+
+	dev_info(chg_data->dev, "%s: %d uohm %d uV\n",
+			__func__, ircmp_resistor, ircmp_vclamp);
+	ret = mt6370_set_ircmp_resistor(chg_data, ircmp_resistor);
+	if (ret < 0) {
+		dev_err(chg_data->dev,
+			"%s: set IR compensation resistor failed\n", __func__);
+		goto out;
+	}
+
+	ret = mt6370_set_ircmp_vclamp(chg_data, ircmp_vclamp);
+	if (ret < 0) {
+		dev_err(chg_data->dev,
+			"%s: set IR compensation vclamp failed\n", __func__);
+		goto out;
+	}
+out:
+	return ret;
 }
 
 static int mt6370_dump_register(struct charger_device *chg_dev)
@@ -3822,12 +4122,76 @@ static void mt6370_pmu_charger_irq_register(struct platform_device *pdev)
 	}
 }
 
+static int pwr_switch_get_gpio_info(struct device *dev,
+		struct mt6370_pmu_charger_data *chg_data)
+{
+	int ret;
+
+	dev_info(dev, "%s: start\n", __func__);
+	chg_data->pwr_switch_pinctrl = devm_pinctrl_get(dev);
+
+	if (IS_ERR(chg_data->pwr_switch_pinctrl)) {
+		ret = PTR_ERR(chg_data->pwr_switch_pinctrl);
+		dev_err(chg_data->dev, "Cannot find pinctrl\n");
+		goto out;
+	}
+	chg_data->pwr_switch_default = pinctrl_lookup_state(
+			chg_data->pwr_switch_pinctrl,
+			"pwr_switch_default");
+	if (IS_ERR(chg_data->pwr_switch_default)) {
+		ret = PTR_ERR(chg_data->pwr_switch_default);
+		dev_err(chg_data->dev, "Cannot find pinctrl default\n");
+		goto out;
+	} else {
+		pinctrl_select_state(chg_data->pwr_switch_pinctrl,
+			chg_data->pwr_switch_default);
+	}
+	chg_data->sgm2541_auto = pinctrl_lookup_state(
+			chg_data->pwr_switch_pinctrl,
+			"sgm2541_auto");
+	if (IS_ERR(chg_data->sgm2541_auto)) {
+		ret = PTR_ERR(chg_data->sgm2541_auto);
+		dev_err(chg_data->dev, "Cannot find pinctrl sgm2541_auto!\n");
+		goto out;
+	}
+	chg_data->sgm2541_slave = pinctrl_lookup_state(
+			chg_data->pwr_switch_pinctrl,
+			"sgm2541_slave");
+	if (IS_ERR(chg_data->sgm2541_slave)) {
+		ret = PTR_ERR(chg_data->sgm2541_slave);
+		dev_err(chg_data->dev, "Cannot find pinctrl sgm2541_slave!\n");
+		goto out;
+	}
+	chg_data->otg_enable = pinctrl_lookup_state(
+			chg_data->pwr_switch_pinctrl,
+			"otg_enable");
+	if (IS_ERR(chg_data->otg_enable)) {
+		ret = PTR_ERR(chg_data->otg_enable);
+		dev_err(chg_data->dev, "Cannot find pinctrl otg_enable!\n");
+		goto out;
+	}
+	chg_data->otg_disable = pinctrl_lookup_state(
+			chg_data->pwr_switch_pinctrl,
+			"otg_disable");
+	if (IS_ERR(chg_data->otg_disable)) {
+		ret = PTR_ERR(chg_data->otg_disable);
+		dev_err(chg_data->dev, "Cannot find pinctrl otg_disable!\n");
+		goto out;
+	}
+	dev_info(dev, "%s: end\n", __func__);
+	return 0;
+
+out:
+	return ret;
+}
+
 static inline int mt_parse_dt(struct device *dev,
 	struct mt6370_pmu_charger_data *chg_data)
 {
 	struct mt6370_pmu_charger_desc *chg_desc = NULL;
 	struct device_node *np = dev->of_node;
 	struct i2c_client *i2c = chg_data->chip->i2c;
+	u32 val = 0;
 
 	dev_info(chg_data->dev, "%s\n", __func__);
 	chg_data->chg_desc = &mt6370_default_chg_desc;
@@ -3908,6 +4272,32 @@ static inline int mt_parse_dt(struct device *dev,
 		of_property_read_bool(np, "fast_unknown_ta_dect");
 	chg_desc->post_aicl = of_property_read_bool(np, "post_aicl");
 
+	if (of_property_read_u32(np, "vrech", &chg_desc->vrech) < 0)
+		dev_err(chg_data->dev, "%s: no vrech\n", __func__);
+
+	if (of_property_read_u32(np, "aicl_vth_offset",
+			&chg_desc->aicl_vth_offset) < 0) {
+		dev_err(chg_data->dev, "%s: no aicl_vth_offset\n", __func__);
+		chg_desc->aicl_vth_offset = 200000;
+	}
+
+	if (of_property_read_u32(np, "aicl_err_h",
+			&chg_desc->aicl_err_h) < 0) {
+		dev_err(chg_data->dev, "%s: no aicl_err_h\n", __func__);
+		chg_desc->aicl_err_h = 200000;
+	}
+
+	if (of_property_read_u32(np, "aicl_err_l",
+			&chg_desc->aicl_err_l) < 0) {
+		dev_err(chg_data->dev, "%s: no aicl_err_l\n", __func__);
+		chg_desc->aicl_err_l = 100000;
+	}
+
+	if (of_property_read_u32(np, "enable_load_switch", &val) == 0) {
+		if (val == 1)
+			pwr_switch_get_gpio_info(dev, chg_data);
+	}
+
 	chg_data->chg_desc = chg_desc;
 
 	return 0;
@@ -3983,6 +4373,12 @@ static int mt6370_chg_init_setting(struct mt6370_pmu_charger_data *chg_data)
 
 	mt6370_get_bootmode(chg_data);
 
+	/* AICR should be specifically enabled */
+	ret = mt6370_pmu_reg_update_bits(chg_data->chip, MT6370_PMU_REG_CHGCTRL3,
+		MT6370_MASK_AICR_EN, 1 << MT6370_SHIFT_AICR_EN);
+	if (ret < 0)
+		dev_err(chg_data->dev, "%s: Enable AICR failed\n", __func__);
+
 	/* Select IINLMTSEL to use AICR */
 	ret = mt6370_select_input_current_limit(chg_data,
 		MT6370_IINLMTSEL_AICR);
@@ -4024,6 +4420,10 @@ static int mt6370_chg_init_setting(struct mt6370_pmu_charger_data *chg_data)
 	if (ret < 0)
 		dev_err(chg_data->dev, "%s: set ieoc failed\n", __func__);
 
+	ret = __mt6370_set_vrech(chg_data, chg_desc->vrech);
+	if (ret < 0)
+		dev_err(chg_data->dev, "%s: set vrech failed\n", __func__);
+
 	ret = __mt6370_enable_te(chg_data, chg_desc->en_te);
 	if (ret < 0)
 		dev_err(chg_data->dev, "%s: set te failed\n", __func__);
@@ -4048,6 +4448,13 @@ static int mt6370_chg_init_setting(struct mt6370_pmu_charger_data *chg_data)
 		dev_err(chg_data->dev, "%s: disable watchdog timer failed\n",
 			__func__);
 
+	if (chg_desc->ichg >= THRESHOLD_ENABLE_HIGHER_OCP) {
+		ret = mt6370_enable_higher_ocp(chg_data, true);
+		if (ret < 0)
+			dev_err(chg_data->dev, "%s: Enable higher OCP failed\n",
+				__func__);
+	}
+
 	/* Disable JEITA */
 	ret = mt6370_enable_jeita(chg_data, false);
 	if (ret < 0)
@@ -4058,12 +4465,12 @@ static int mt6370_chg_init_setting(struct mt6370_pmu_charger_data *chg_data)
 	if (ret < 0)
 		dev_err(chg_data->dev, "%s: disable hz failed\n", __func__);
 
-	ret = mt6370_set_ircmp_resistor(chg_data, chg_desc->ircmp_resistor);
+	ret = mt6370_set_ircmp_resistor(chg_data, 0);
 	if (ret < 0)
 		dev_err(chg_data->dev,
 			"%s: set IR compensation resistor failed\n", __func__);
 
-	ret = mt6370_set_ircmp_vclamp(chg_data, chg_desc->ircmp_vclamp);
+	ret = mt6370_set_ircmp_vclamp(chg_data, 0);
 	if (ret < 0)
 		dev_err(chg_data->dev,
 			"%s: set IR compensation vclamp failed\n", __func__);
@@ -4126,6 +4533,15 @@ static struct charger_ops mt6370_chg_ops = {
 	.safety_check = mt6370_safety_check,
 	.get_min_charging_current = mt6370_get_min_ichg,
 	.get_min_input_current = mt6370_get_min_aicr,
+#ifdef CONFIG_MACH_MT6771
+#ifdef CONFIG_MT6370_PMU_IAICR_CALIBRATION
+	.enable_input_current_limit_calibration =
+		mt6370_enable_input_current_limit_calibration,
+#endif
+
+	/* IR Compensation */
+	.enable_ir_comp = mt6370_enable_ir_comp,
+#endif
 
 	/* Safety timer */
 	.enable_safety_timer = mt6370_enable_safety_timer,
@@ -4815,6 +5231,10 @@ static int mt6370_pmu_charger_probe(struct platform_device *pdev)
 			__func__);
 		goto err_chg_sw_workaround;
 	}
+
+#ifdef CONFIG_MT6370_PMU_IAICR_CALIBRATION
+	mt6370_update_iaicr_cal_value(chg_data);
+#endif
 
 	/* Register charger device */
 	chg_data->chg_dev = charger_device_register(

@@ -224,8 +224,10 @@
 
 /* ========== CHG_CTRL13 0x1D ============ */
 #define MT6370_SHIFT_WDT_EN	7
+#define MT6370_SHIFT_HIGHER_OCP	2
 
 #define MT6370_MASK_WDT_EN	(1 << MT6370_SHIFT_WDT_EN)
+#define MT6370_MASK_HIGHER_OCP	(1 << MT6370_SHIFT_HIGHER_OCP)
 
 /* ========== CHG_CTRL14 0x1E ============ */
 #define MT6370_SHIFT_AICL_MEAS	7
