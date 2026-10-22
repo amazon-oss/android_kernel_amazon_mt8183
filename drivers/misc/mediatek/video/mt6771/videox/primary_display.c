@@ -5657,6 +5657,8 @@ int primary_display_suspend(void)
 	if (disp_helper_get_option(DISP_OPT_MET_LOG))
 		set_enterulps(1);
 
+	disp_lcm_suspend_power(pgc->plcm);
+
 #ifdef CONFIG_MTK_QOS_SUPPORT
 	mmprofile_log_ex(ddp_mmp_get_events()->primary_pm_qos,
 			 MMPROFILE_FLAG_START,
@@ -5812,6 +5814,8 @@ int primary_display_resume(void)
 		if (dsi_force_config)
 			DSI_ForceConfig(1);
 	}
+
+	disp_lcm_resume_power(pgc->plcm);
 
 	DISPDBG("dpmanager path power on[begin]\n");
 	dpmgr_path_power_on(pgc->dpmgr_handle, CMDQ_DISABLE);
