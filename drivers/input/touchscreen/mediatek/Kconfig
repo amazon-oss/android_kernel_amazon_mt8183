@@ -181,4 +181,6 @@ source "drivers/input/touchscreen/mediatek/hxchipset_hx83102p/Kconfig"
 
 source "drivers/input/touchscreen/mediatek/goodix_berlin_driver/Kconfig"
 
+source "drivers/input/touchscreen/mediatek/NT36523/Kconfig"
+
 endif
