@@ -59,6 +59,7 @@
 /* #include <musb_core.h> */ /* FIXME */
 #include "mtk_charger_intf.h"
 #include "mtk_switch_charging.h"
+#include <mtk_battery_internal.h>
 
 struct tag_bootmode {
 	u32 size;
@@ -103,6 +104,136 @@ static void _disable_all_charging(struct charger_manager *info)
 
 	if (mtk_pdc_check_charger(info))
 		mtk_pdc_reset(info);
+}
+
+static int adapter_power_detection_by_ocp(struct charger_manager *info)
+{
+	struct charger_data *pdata = &info->chg1_data;
+	u32 bak_cv_uv = 0, bak_iusb_ua = 0, bak_ichg_ua = 0, bak_mivr = 0;
+	int cv_uv = info->data.battery_cv;
+	int iusb_ua = info->power_detection.aicl_trigger_iusb;
+	int ichg_ua = info->power_detection.aicl_trigger_ichg;
+	int mivr_uv = info->power_detection.mivr_detect;
+
+	/* Backup IUSB/ICHG/CV setting */
+	charger_dev_get_constant_voltage(info->chg1_dev, &bak_cv_uv);
+	charger_dev_get_input_current(info->chg1_dev, &bak_iusb_ua);
+	charger_dev_get_charging_current(info->chg1_dev, &bak_ichg_ua);
+	charger_dev_get_mivr(info->chg1_dev, &bak_mivr);
+	pr_info("%s: backup IUSB[%d] ICHG[%d] CV[%d] MIVR[%d]\n",
+			__func__, _uA_to_mA(bak_iusb_ua),
+			_uA_to_mA(bak_ichg_ua), bak_cv_uv, bak_mivr);
+
+	/* set higher setting to draw more power */
+	pr_info("%s: set IUSB[%d] ICHG[%d] CV[%d] MIVR[%d] for detection\n",
+			__func__, _uA_to_mA(iusb_ua),
+			_uA_to_mA(ichg_ua), cv_uv,
+			(mivr_uv > 0) ? mivr_uv : bak_mivr);
+	if (mivr_uv > 0)
+		charger_dev_set_mivr(info->chg1_dev, mivr_uv);
+	charger_dev_enable_input_current_limit_calibration(info->chg1_dev,
+		false);
+	charger_dev_set_constant_voltage(info->chg1_dev, cv_uv);
+	charger_dev_set_input_current(info->chg1_dev, iusb_ua);
+	charger_dev_set_charging_current(info->chg1_dev, ichg_ua);
+	charger_dev_dump_registers(info->chg1_dev);
+
+	/* Run AICL */
+	msleep(50);
+	charger_dev_run_aicl(info->chg1_dev,
+			&pdata->input_current_limit_by_aicl);
+	pr_info("%s: aicl result: %d mA\n", __func__,
+			_uA_to_mA(pdata->input_current_limit_by_aicl));
+
+	/* Restore IUB/ICHG/CV setting */
+	pr_info("%s: restore IUSB[%d] ICHG[%d] CV[%d] MIVR[%d]\n",
+			__func__, _uA_to_mA(bak_iusb_ua),
+			_uA_to_mA(bak_ichg_ua), bak_cv_uv, bak_mivr);
+	charger_dev_enable_input_current_limit_calibration(info->chg1_dev,
+		true);
+	charger_dev_set_constant_voltage(info->chg1_dev, bak_cv_uv);
+	charger_dev_set_input_current(info->chg1_dev, bak_iusb_ua);
+	charger_dev_set_charging_current(info->chg1_dev, bak_ichg_ua);
+	charger_dev_dump_registers(info->chg1_dev);
+
+	return pdata->input_current_limit_by_aicl;
+}
+
+static int adapter_power_detection(struct charger_manager *info)
+{
+	struct charger_data *pdata = &info->chg1_data;
+	struct power_detection_data *det = &info->power_detection;
+	int chr_type = info->chr_type;
+	int aicl_ua = 0, rp_curr_ma;
+	static const char * const category_text[] = {
+		"5W", "7.5W", "9W", "12W", "15W"
+	};
+
+	if (!det->en)
+		return 0;
+
+	if (det->iusb_ua)
+		goto skip;
+
+	/* Step 1: Determine Type-C adapter by Rp */
+	rp_curr_ma = adapter_dev_get_property(info->pd_adapter,
+					      TYPEC_RP_LEVEL);
+	if (rp_curr_ma == 3000) {
+		pdata->input_current_limit = 3000000;
+		det->iusb_ua = 3000000;
+		det->type = ADAPTER_15W;
+		goto done;
+	} else if (rp_curr_ma == 1500) {
+		pdata->input_current_limit = 1500000;
+		det->iusb_ua = 1500000;
+		det->type = ADAPTER_7_5W;
+		goto done;
+	}
+
+	if (chr_type != STANDARD_CHARGER)
+		return 0;
+
+	/* Step 2: Run AICL for OCP detection on A2C adapter */
+	aicl_ua = adapter_power_detection_by_ocp(info);
+	if (aicl_ua < 0) {
+		pdata->input_current_limit = det->adapter_12w_iusb_lim;
+		det->iusb_ua = det->adapter_12w_iusb_lim;
+		det->type = ADAPTER_12W;
+		pr_info("%s: CV stage or 15W adapter, keep 12W as default\n",
+			__func__);
+		goto done;
+	}
+
+	/* Step 3: Determine adapter power categroy for 5W/9W/12W */
+	if (aicl_ua > det->adapter_12w_aicl_min) {
+		pdata->input_current_limit = det->adapter_12w_iusb_lim;
+		det->iusb_ua = det->adapter_12w_iusb_lim;
+		det->type = ADAPTER_12W;
+	} else if (aicl_ua > det->adapter_9w_aicl_min) {
+		pdata->input_current_limit = det->adapter_9w_iusb_lim;
+		det->iusb_ua = det->adapter_9w_iusb_lim;
+		det->type = ADAPTER_9W;
+	} else {
+		pdata->input_current_limit = det->adapter_5w_iusb_lim;
+		det->iusb_ua = det->adapter_5w_iusb_lim;
+		det->type = ADAPTER_5W;
+	}
+
+done:
+	pr_info("%s: detect %s adapter\n", __func__, category_text[det->type]);
+	return 0;
+
+skip:
+	if (pdata->thermal_input_current_limit != -1) {
+		pr_info("%s: use thermal_input_current_limit, ignore\n",
+			__func__);
+	} else {
+		pdata->input_current_limit = det->iusb_ua;
+		pr_info("%s: alread finish: %d mA, skip\n",
+			__func__, _uA_to_mA(pdata->input_current_limit));
+	}
+
+	return 0;
 }
 
 static void swchg_select_charging_current_limit(struct charger_manager *info)
@@ -163,8 +294,6 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 		} else {
 			pdata->input_current_limit =
 					info->data.ac_charger_input_current;
-			pdata->charging_current_limit =
-					info->data.ac_charger_current;
 		}
 		goto done;
 	}
@@ -210,11 +339,13 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 		if (adapter_dev_get_property(info->pd_adapter, TYPEC_RP_LEVEL)
 			== 3000) {
 			pdata->input_current_limit = 3000000;
-			pdata->charging_current_limit = 3000000;
+			pdata->charging_current_limit =
+				info->data.ac_charger_current;
 		} else if (adapter_dev_get_property(info->pd_adapter,
 			TYPEC_RP_LEVEL) == 1500) {
 			pdata->input_current_limit = 1500000;
-			pdata->charging_current_limit = 2000000;
+			pdata->charging_current_limit =
+				info->data.ac_charger_current;
 		} else {
 			chr_err("type-C: inquire rp error\n");
 			pdata->input_current_limit = 500000;
@@ -307,8 +438,8 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 			pr_debug("USBIF & STAND_HOST skip current check\n");
 		else {
 			if (info->sw_jeita.sm == TEMP_T0_TO_T1) {
-				pdata->input_current_limit = 500000;
-				pdata->charging_current_limit = 350000;
+				pdata->charging_current_limit =
+				info->data.temp_t0_charging_current_limit;
 			}
 		}
 	}
@@ -342,6 +473,13 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 			pdata->input_current_limit =
 				info->pe4.pe4_input_current_limit_setting;
 	}
+
+	/* Apply selected current setting then do adapter power detection */
+	charger_dev_set_input_current(info->chg1_dev,
+					pdata->input_current_limit);
+	charger_dev_set_charging_current(info->chg1_dev,
+					pdata->charging_current_limit);
+	adapter_power_detection(info);
 
 	if (pdata->input_current_limit_by_aicl != -1 &&
 	    !mtk_pe20_get_is_connect(info) && !mtk_pe_get_is_connect(info) &&
@@ -406,6 +544,22 @@ done:
 static void swchg_select_cv(struct charger_manager *info)
 {
 	u32 constant_voltage;
+
+	if (info->custom_charging_cv != -1) {
+		if (info->enable_sw_jeita && info->sw_jeita.cv != 0) {
+			if (info->custom_charging_cv > info->sw_jeita.cv)
+				constant_voltage = info->sw_jeita.cv;
+			else
+				constant_voltage = info->custom_charging_cv;
+		} else {
+			constant_voltage = info->custom_charging_cv;
+		}
+		chr_err("%s: top_off_mode CV:%duV", __func__,
+			constant_voltage);
+		charger_dev_set_constant_voltage(info->chg1_dev,
+						 constant_voltage);
+		return;
+	}
 
 	if (info->enable_sw_jeita)
 		if (info->sw_jeita.cv != 0) {
@@ -482,19 +636,37 @@ static int mtk_switch_charging_plug_in(struct charger_manager *info)
 {
 	struct switch_charging_alg_data *swchgalg = info->algorithm_data;
 
+	if (info->enable_sw_safety_timer) {
+		if (info->disconnect_duration >=
+			info->sw_safety_timer_reset_time) {
+			chr_err("%s: Reset SW safety timer\n", __func__);
+			info->safety_timeout = false;
+			get_monotonic_boottime(&swchgalg->charging_begin_time);
+			swchgalg->total_charging_time = 0;
+		}
+	}
+	/* Keep charging state as CHR_BATFULL. */
+	if (info->enable_bat_eoc_protect) {
+		if (info->bat_eoc_protect) {
+			chr_err("%s: Keep charging state full\n", __func__);
+			swchgalg->state = CHR_BATFULL;
+			info->polling_interval = CHARGING_FULL_INTERVAL;
+			battery_main.BAT_STATUS = POWER_SUPPLY_STATUS_CHARGING;
+			battery_update(&battery_main);
+			charger_dev_do_event(info->chg1_dev, EVENT_EOC, 0);
+			return 0;
+		}
+	}
 	swchgalg->state = CHR_CC;
 	info->polling_interval = CHARGING_INTERVAL;
 	swchgalg->disable_charging = false;
-	get_monotonic_boottime(&swchgalg->charging_begin_time);
 
 	return 0;
 }
 
 static int mtk_switch_charging_plug_out(struct charger_manager *info)
 {
-	struct switch_charging_alg_data *swchgalg = info->algorithm_data;
-
-	swchgalg->total_charging_time = 0;
+	info->power_detection.iusb_ua = 0;
 
 	mtk_pe20_set_is_cable_out_occur(info, true);
 	mtk_pe_set_is_cable_out_occur(info, true);
@@ -522,8 +694,17 @@ static int mtk_switch_charging_do_charging(struct charger_manager *info,
 		/* disable charging might change state, so call it first */
 		_disable_all_charging(info);
 		swchgalg->disable_charging = true;
-		swchgalg->state = CHR_ERROR;
-		charger_manager_notifier(info, CHARGER_NOTIFY_ERROR);
+		/* Force state machine to CHR_BATFULL if charging is
+		 * disabled by battery EOC protection.
+		 */
+		if (info->bat_eoc_protect == false) {
+			swchgalg->state = CHR_ERROR;
+			charger_manager_notifier(info, CHARGER_NOTIFY_ERROR);
+		} else {
+			swchgalg->state = CHR_BATFULL;
+			charger_dev_do_event(info->chg1_dev, EVENT_EOC, 0);
+			charger_dev_enable_ir_comp(info->chg1_dev, false);
+		}
 	}
 
 	return 0;
@@ -668,6 +849,7 @@ static int mtk_switch_chr_cc(struct charger_manager *info)
 	if (chg_done) {
 		swchgalg->state = CHR_BATFULL;
 		charger_dev_do_event(info->chg1_dev, EVENT_EOC, 0);
+		charger_dev_enable_ir_comp(info->chg1_dev, false);
 		chr_err("battery full!\n");
 	}
 
@@ -729,6 +911,13 @@ int mtk_switch_chr_full(struct charger_manager *info)
 	 */
 	swchg_select_cv(info);
 	info->polling_interval = CHARGING_FULL_INTERVAL;
+
+	/* Keep charging state at CHR_BATFULL after triggering
+	 * battery EOC protection.
+	 */
+	if (info->bat_eoc_protect)
+		return 0;
+
 	charger_dev_is_charging_done(info->chg1_dev, &chg_done);
 	if (!chg_done) {
 		swchgalg->state = CHR_CC;

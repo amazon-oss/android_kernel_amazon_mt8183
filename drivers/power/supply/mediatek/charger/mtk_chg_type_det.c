@@ -629,7 +629,7 @@ static int mt6370_psy_notifier(struct notifier_block *nb,
 	struct chg_type_info *cti = container_of(nb,
 					struct chg_type_info, psy_nb);
 
-	union power_supply_propval pval;
+	union power_supply_propval pval, tval;
 	int ret;
 
 	if (event != PSY_EVENT_PROP_CHANGED) {
@@ -691,7 +691,12 @@ static int mt6370_psy_notifier(struct notifier_block *nb,
 		pval.intval = STANDARD_HOST;
 		break;
 	case POWER_SUPPLY_USB_TYPE_DCP:
-		pval.intval = STANDARD_CHARGER;
+		ret = power_supply_get_property(psy,
+				POWER_SUPPLY_PROP_TYPE, &tval);
+		if (!ret && tval.intval == POWER_SUPPLY_TYPE_USB)
+			pval.intval = NONSTANDARD_CHARGER;
+		else
+			pval.intval = STANDARD_CHARGER;
 		break;
 	case POWER_SUPPLY_USB_TYPE_CDP:
 		pval.intval = CHARGING_HOST;

@@ -172,6 +172,12 @@ struct charger_ops {
 
 	/* misc */
 	int (*get_ext_chgtyp)(struct charger_device *);
+
+	/* enable/disable IR compensation */
+	int (*enable_ir_comp)(struct charger_device *dev, bool en);
+
+	int (*enable_input_current_limit_calibration)(
+		struct charger_device *dev, bool en);
 };
 
 static inline void *charger_dev_get_drvdata(
@@ -270,6 +276,10 @@ extern int charger_dev_reset_eoc_state(
 extern int charger_dev_safety_check(
 	struct charger_device *charger_dev, u32 polling_ieoc);
 extern int charger_dev_enable_hz(
+	struct charger_device *charger_dev, bool en);
+extern int charger_dev_enable_ir_comp(
+	struct charger_device *charger_dev, bool en);
+extern int charger_dev_enable_input_current_limit_calibration(
 	struct charger_device *charger_dev, bool en);
 
 /* PE+/PE+2.0 */

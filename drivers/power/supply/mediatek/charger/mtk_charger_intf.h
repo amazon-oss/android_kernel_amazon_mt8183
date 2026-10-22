@@ -141,6 +141,28 @@ enum bat_temp_state_enum {
 	BAT_TEMP_HIGH
 };
 
+enum adapter_power_category {
+	ADAPTER_5W = 0,
+	ADAPTER_7_5W,
+	ADAPTER_9W,
+	ADAPTER_12W,
+	ADAPTER_15W,
+};
+
+struct power_detection_data {
+	bool en;
+	int iusb_ua;
+	int type;
+	int adapter_9w_aicl_min;
+	int adapter_12w_aicl_min;
+	int adapter_5w_iusb_lim;
+	int adapter_9w_iusb_lim;
+	int adapter_12w_iusb_lim;
+	int aicl_trigger_iusb;
+	int aicl_trigger_ichg;
+	int mivr_detect;
+};
+
 struct battery_thermal_protection_data {
 	int sm;
 	bool enable_min_charge_temp;
@@ -193,6 +215,7 @@ struct charger_custom_data {
 	int temp_t0_thres;
 	int temp_t0_thres_plus_x_degree;
 	int temp_neg_10_thres;
+	int temp_t0_charging_current_limit;
 
 	/* battery temperature protection */
 	int mtk_temperature_recharge_support;
@@ -427,6 +450,33 @@ struct charger_manager {
 	bool force_disable_pp[TOTAL_CHARGER];
 	bool enable_pp[TOTAL_CHARGER];
 	struct mutex pp_lock[TOTAL_CHARGER];
+
+	/* top-off mode */
+	struct timespec chr_plug_in_time;
+	__kernel_time_t top_off_mode_time_threshold;
+	int custom_charging_cv;
+	int top_off_mode_cv;
+	__kernel_time_t custom_plugin_time;
+	unsigned int top_off_mode_enable; /* 0=ratail unit, 1=demo unit */
+	int vbat_exit_top_off_mode;
+
+	bool enable_top_off_mode_debounce;
+	/* The disconnection time to keep top-off mode. */
+	__kernel_time_t top_off_mode_keep_time;
+
+	struct power_detection_data power_detection;
+
+	struct wakeup_source *cable_wakelock;
+
+	/* Enable the feature detect bad charger */
+	bool enable_bat_eoc_protect;
+	bool bat_eoc_protect;
+	uint32_t soc_exit_eoc;
+
+	struct timespec disconnect_time;
+	__kernel_time_t disconnect_duration;
+	__kernel_time_t bat_eoc_protect_reset_time;
+	__kernel_time_t sw_safety_timer_reset_time;
 };
 
 /* charger related module interface */

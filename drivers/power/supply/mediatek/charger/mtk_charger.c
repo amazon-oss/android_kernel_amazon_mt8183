@@ -65,6 +65,18 @@
 
 #include "mtk_charger_intf.h"
 #include "mtk_charger_init.h"
+#include <mtk_battery_internal.h>
+
+#define TEMP_T0_DEFAULT_CHARGING_CURRENT	350000
+
+#define DEFAULT_TOP_OFF_MODE_TIME_THRESHOLD	(7*86400)
+#define DEFAULT_TOP_OFF_MODE_KEEP_TIME		(3600)
+#define DEFAULT_TOP_OFF_CHARGING_CV		4100000
+
+#define DEFAULT_BAT_EOC_PROTECT_RESET_TIME	60	/* 60s */
+#define DEFAULT_SW_SAFETY_TIMER_RESET_TIME	60	/* 60s */
+
+#define DEFAULT_BAT_SOC_EXIT_EOC		96	/* 96% */
 
 static struct charger_manager *pinfo;
 static struct list_head consumer_head = LIST_HEAD_INIT(consumer_head);
@@ -891,6 +903,11 @@ bool is_typec_adapter(struct charger_manager *info)
 	int rp;
 
 	rp = adapter_dev_get_property(info->pd_adapter, TYPEC_RP_LEVEL);
+
+	/* For adapter power detection */
+	if (info->power_detection.en && (rp == 3000 || rp == 1500))
+		return true;
+
 	if (info->pd_type == MTK_PD_CONNECT_TYPEC_ONLY_SNK &&
 			rp != 500 &&
 			info->chr_type != STANDARD_HOST &&
@@ -1346,16 +1363,59 @@ void mtk_charger_int_handler(void)
 	_wake_up_charger(pinfo);
 }
 
+static void reset_bat_eoc_protect_state(struct charger_manager *info)
+{
+	info->bat_eoc_protect = false;
+}
+
+static void bat_eoc_protect_handle_plug_state(struct charger_manager *info,
+	bool in)
+{
+	if (in) {
+		struct timespec now_time;
+
+		/* calculate disconnection time */
+		get_monotonic_boottime(&now_time);
+		if (timespec_compare(&now_time,
+			&info->disconnect_time) > 0) {
+			struct timespec delta_time = timespec_sub(now_time,
+				info->disconnect_time);
+
+			info->disconnect_duration = delta_time.tv_sec;
+		} else {
+			info->disconnect_duration = 0;
+		}
+
+		/* Reset battery EOC protect */
+		if (info->enable_bat_eoc_protect) {
+			if (info->bat_eoc_protect && info->disconnect_duration >=
+				info->bat_eoc_protect_reset_time) {
+				chr_err("%s: Re-enable charging. Disconnect duration %ld over %ld seconds.\n",
+					__func__, info->disconnect_duration,
+					info->bat_eoc_protect_reset_time);
+				reset_bat_eoc_protect_state(info);
+			}
+		}
+	} else {
+		get_monotonic_boottime(&info->disconnect_time);
+		info->disconnect_duration = 0;
+	}
+}
+
+#define NO_IR_COMPENSATION_SOC 85
 static int mtk_charger_plug_in(struct charger_manager *info,
 				enum charger_type chr_type)
 {
+	__pm_stay_awake(info->cable_wakelock);
+
 	info->chr_type = chr_type;
 	info->charger_thread_polling = true;
 
 	info->can_charging = true;
 	info->enable_dynamic_cv = true;
-	info->safety_timeout = false;
 	info->vbusov_stat = false;
+
+	bat_eoc_protect_handle_plug_state(info, true);
 
 	chr_err("mtk_is_charger_on plug in, type:%d\n", chr_type);
 	if (info->plug_in != NULL)
@@ -1366,6 +1426,11 @@ static int mtk_charger_plug_in(struct charger_manager *info,
 	wakeup_sc_algo_cmd(&pinfo->sc.data, SC_EVENT_PLUG_IN, 0);
 	charger_dev_set_input_current(info->chg1_dev,
 				info->chg1_data.input_current_limit);
+
+	if (battery_get_soc() < NO_IR_COMPENSATION_SOC) {
+		chr_info("%s: Enable IR Compensation\n", __func__);
+		charger_dev_enable_ir_comp(info->chg1_dev, true);
+	}
 	charger_dev_plug_in(info->chg1_dev);
 	return 0;
 }
@@ -1383,16 +1448,106 @@ static int mtk_charger_plug_out(struct charger_manager *info)
 	pdata1->disable_charging_count = 0;
 	pdata1->input_current_limit_by_aicl = -1;
 	pdata2->disable_charging_count = 0;
+	bat_eoc_protect_handle_plug_state(info, false);
 
 	if (info->plug_out != NULL)
 		info->plug_out(info);
 
 	memset(&pinfo->sc.data, 0, sizeof(struct scd_cmd_param_t_1));
 	wakeup_sc_algo_cmd(&pinfo->sc.data, SC_EVENT_PLUG_OUT, 0);
+	charger_dev_enable_ir_comp(info->chg1_dev, false);
 	charger_dev_set_input_current(info->chg1_dev, 100000);
 	charger_dev_set_mivr(info->chg1_dev, info->data.min_charger_voltage);
 	charger_dev_plug_out(info->chg1_dev);
+	__pm_relax(info->cable_wakelock);
 	return 0;
+}
+
+static ssize_t show_custom_plugin_time(struct device *dev,
+	struct device_attribute *attr, char *buf)
+{
+	pr_info("custom plugin_time = %ld\n", pinfo->custom_plugin_time);
+	return scnprintf(buf, PAGE_SIZE, "%ld\n", pinfo->custom_plugin_time);
+}
+
+static ssize_t store_custom_plugin_time(struct device *dev,
+	struct device_attribute *attr, const char *buf, size_t size)
+{
+	int ret;
+
+	ret = kstrtol(buf, 0, &pinfo->custom_plugin_time);
+	pr_info("custom plugin_time = %ld\n", pinfo->custom_plugin_time);
+	if (pinfo->custom_plugin_time > pinfo->top_off_mode_time_threshold)
+		pinfo->custom_plugin_time = pinfo->top_off_mode_time_threshold;
+	return size;
+}
+static DEVICE_ATTR(custom_plugin_time, 0664, show_custom_plugin_time,
+		   store_custom_plugin_time);
+
+static ssize_t show_top_off_mode(struct device *dev,
+	struct device_attribute *attr, char *buf)
+{
+	pr_info("top_off_mode_enable = %u\n", pinfo->top_off_mode_enable);
+	return scnprintf(buf, PAGE_SIZE, "%u\n", pinfo->top_off_mode_enable);
+}
+
+static ssize_t store_top_off_mode(struct device *dev,
+	struct device_attribute *attr, const char *buf, size_t size)
+{
+	int ret;
+
+	ret = kstrtouint(buf, 0, &pinfo->top_off_mode_enable);
+	pr_info("top_off_mode_enable = %u\n", pinfo->top_off_mode_enable);
+	_wake_up_charger(pinfo);
+
+	return size;
+}
+static DEVICE_ATTR(top_off_mode, 0660, show_top_off_mode,
+		   store_top_off_mode);
+
+/* check conditions to reset top-off mode. */
+static bool check_top_off_mode_reset_cond(struct charger_manager *info)
+{
+	if (info->enable_top_off_mode_debounce == true) {
+		int vbat;
+
+		vbat = battery_get_bat_voltage();
+		if ((info->disconnect_duration >= info->top_off_mode_keep_time)
+			|| (info->vbat_exit_top_off_mode > 0 &&
+			vbat < info->vbat_exit_top_off_mode))
+			return true;
+		else
+			return false;
+	}
+	return true;
+}
+
+static void check_top_off_mode(struct charger_manager *info,
+	bool reset)
+{
+	struct timespec now_time;
+	__kernel_time_t total_time_plug_in;
+	int top_off_cv;
+
+	top_off_cv = info->top_off_mode_cv;
+
+	if (!reset) {
+		get_monotonic_boottime(&now_time);
+		total_time_plug_in =
+			(now_time.tv_sec - info->chr_plug_in_time.tv_sec) +
+			info->custom_plugin_time;
+
+		if (total_time_plug_in > info->top_off_mode_time_threshold ||
+			info->top_off_mode_enable)
+			info->custom_charging_cv = top_off_cv;
+		else
+			info->custom_charging_cv = -1;
+	} else if (check_top_off_mode_reset_cond(info)) {
+		chr_err("%s: Reset top-off mode state\n", __func__);
+		get_monotonic_boottime(&info->chr_plug_in_time);
+		info->custom_plugin_time = 0;
+		info->custom_charging_cv = -1;
+	}
 }
 
 static bool mtk_is_charger_on(struct charger_manager *info)
@@ -1408,14 +1563,25 @@ static bool mtk_is_charger_on(struct charger_manager *info)
 			mutex_unlock(&info->cable_out_lock);
 		}
 	} else {
-		if (info->chr_type == CHARGER_UNKNOWN)
+		if (info->chr_type == CHARGER_UNKNOWN) {
 			mtk_charger_plug_in(info, chr_type);
-		else
+			check_top_off_mode(info, true);
+		} else {
+			int vbat = battery_get_bat_voltage();
+
 			info->chr_type = chr_type;
+
+			if (info->vbat_exit_top_off_mode > 0 &&
+				vbat < info->vbat_exit_top_off_mode)
+				check_top_off_mode(info, true);
+			else
+				check_top_off_mode(info, false);
+		}
 
 		if (info->cable_out_cnt > 0) {
 			mtk_charger_plug_out(info);
 			mtk_charger_plug_in(info, chr_type);
+			check_top_off_mode(info, true);
 			mutex_lock(&info->cable_out_lock);
 			info->cable_out_cnt--;
 			mutex_unlock(&info->cable_out_lock);
@@ -1777,6 +1943,8 @@ static void charger_check_status(struct charger_manager *info)
 		charging = false;
 	if (info->vbusov_stat)
 		charging = false;
+	if (info->bat_eoc_protect)
+		charging = false;
 	if (info->sc.disable_charger == true)
 		charging = false;
 
@@ -1934,6 +2102,95 @@ static void mtk_charger_init_timer(struct charger_manager *info)
 #endif /* CONFIG_PM */
 }
 
+#define RECHARGE_SOC_DIFF_FOR_LOW_SOC 2
+static void battery_protect_algo(struct charger_manager *info)
+{
+	static int recharge_soc;
+	int ui_soc, soc;
+	int battery_cv;
+	int sw_jeita_cv;
+
+	if (!info->enable_bat_eoc_protect)
+		return;
+
+	if (mt_get_charger_type() == CHARGER_UNKNOWN)
+		return;
+
+	ui_soc = battery_get_uisoc();
+	soc = battery_get_soc();
+	battery_cv = info->data.battery_cv; /* EOC should protect on all CVs */
+	if (info->enable_sw_jeita && info->sw_jeita.cv != 0)
+		sw_jeita_cv = info->sw_jeita.cv;
+	else
+		sw_jeita_cv = battery_cv;
+
+	if (!info->bat_eoc_protect) {
+		bool chg_done = false;
+
+		/* Detect EOC event. */
+		charger_dev_is_charging_done(info->chg1_dev, &chg_done);
+		if (chg_done) {
+			if (!info->bat_eoc_protect &&
+				(ui_soc == 100) &&
+				(info->custom_charging_cv == -1) &&
+				(sw_jeita_cv == battery_cv)) {
+				if (soc >= info->soc_exit_eoc)
+					recharge_soc = info->soc_exit_eoc;
+				else
+					recharge_soc = soc -
+						RECHARGE_SOC_DIFF_FOR_LOW_SOC;
+				chr_err("%s: Enable battery EOC protection\n",
+						__func__);
+				info->bat_eoc_protect = true;
+			}
+		}
+	} else {
+		/* To check soc to recover charging state */
+		if (soc < info->soc_exit_eoc || ui_soc < 100) {
+			chr_info("%s: Re-enable charging SOC[%d,%d]\n",
+				__func__, soc, ui_soc);
+			reset_bat_eoc_protect_state(info);
+		}
+		/* Disable if in top-off & sw jeita lower cv mode. */
+		if (info->custom_charging_cv > 0 || sw_jeita_cv < battery_cv) {
+			chr_info("%s: Reset EOC protection state\n",
+				__func__);
+			reset_bat_eoc_protect_state(info);
+		}
+	}
+
+	chr_err("%s: en[%d] SOC[%d,%d,%d] cv[%d %d] vbat[%d] disconnect_duration[%ld]\n",
+		__func__, info->bat_eoc_protect,
+		soc, ui_soc, recharge_soc,
+		battery_cv / 1000, sw_jeita_cv / 1000,
+		battery_get_bat_voltage(),
+		info->disconnect_duration);
+}
+
+/* Handle EOC before 100%. */
+static void battery_full_track(struct charger_manager *info)
+{
+	static bool update_eoc_status;
+
+	bool chg_done = false;
+	int ui_soc;
+
+	ui_soc = battery_get_uisoc();
+	charger_dev_is_charging_done(info->chg1_dev, &chg_done);
+	chr_err("%s:%d,%d,%d\n", __func__, chg_done, ui_soc, update_eoc_status);
+	if (chg_done || info->bat_eoc_protect) {
+		if ((update_eoc_status == false) && (ui_soc < 100)) {
+			update_eoc_status = true;
+		} else if ((update_eoc_status == true) &&
+				(ui_soc == 100)) {
+			update_eoc_status = false;
+			battery_main.BAT_STATUS =
+				POWER_SUPPLY_STATUS_FULL;
+			battery_update(&battery_main);
+		}
+	}
+}
+
 static int charger_routine_thread(void *arg)
 {
 	struct charger_manager *info = arg;
@@ -1972,6 +2229,8 @@ static int charger_routine_thread(void *arg)
 		if (info->charger_thread_polling == true)
 			mtk_charger_start_timer(info);
 
+		battery_full_track(info);
+		battery_protect_algo(info);
 		charger_update_data(info);
 		check_battery_exist(info);
 		check_dynamic_mivr(info);
@@ -1994,6 +2253,64 @@ static int charger_routine_thread(void *arg)
 		chr_debug("%s end , %d\n",
 			__func__, info->charger_thread_timeout);
 		mutex_unlock(&info->charger_lock);
+	}
+
+	return 0;
+}
+
+static void __parse_node(const struct device_node *np,
+				const char *node_srting, int *cust_val)
+{
+	u32 val = 0;
+
+	if (of_property_read_u32(np, node_srting, &val) == 0) {
+		(*cust_val) = (int)val;
+		pr_debug("Get %s: %d\n", node_srting, (*cust_val));
+	} else {
+		pr_notice("Get %s failed\n", node_srting);
+	}
+}
+
+static int adapter_power_detection_parse_dt(struct charger_manager *info,
+			struct device *dev)
+{
+	struct device_node *np = dev->of_node;
+	struct power_detection_data *data = &info->power_detection;
+	bool is_enable = false;
+
+	is_enable = of_property_read_bool(np, "power_detection_en");
+	if (!is_enable)
+		return 0;
+
+	data->en = true;
+	__parse_node(np, "adapter_9w_aicl_min", &data->adapter_9w_aicl_min);
+	__parse_node(np, "adapter_12w_aicl_min", &data->adapter_12w_aicl_min);
+
+	__parse_node(np, "adapter_5w_iusb_lim", &data->adapter_5w_iusb_lim);
+	__parse_node(np, "adapter_9w_iusb_lim", &data->adapter_9w_iusb_lim);
+	__parse_node(np, "adapter_12w_iusb_lim", &data->adapter_12w_iusb_lim);
+
+	__parse_node(np, "aicl_trigger_iusb", &data->aicl_trigger_iusb);
+	__parse_node(np, "aicl_trigger_ichg", &data->aicl_trigger_ichg);
+
+	data->mivr_detect = -1;
+	__parse_node(np, "mivr_detect", &data->mivr_detect);
+
+	pr_info("%s: aicl_min[%d %d] iusb_lim[%d %d %d] trigger[%d %d]\n",
+		__func__,
+		data->adapter_9w_aicl_min, data->adapter_12w_aicl_min,
+		data->adapter_5w_iusb_lim, data->adapter_9w_iusb_lim,
+		data->adapter_12w_iusb_lim, data->aicl_trigger_iusb,
+		data->aicl_trigger_ichg);
+
+	if (!data->adapter_9w_aicl_min || !data->adapter_12w_aicl_min
+		|| !data->adapter_5w_iusb_lim
+		|| !data->adapter_9w_iusb_lim
+		|| !data->adapter_12w_iusb_lim
+		|| !data->aicl_trigger_iusb
+		|| !data->aicl_trigger_ichg) {
+		data->en = false;
+		pr_info("%s: necessary parameter is not present\n", __func__);
 	}
 
 	return 0;
@@ -2033,6 +2350,18 @@ static int mtk_charger_parse_dt(struct charger_manager *info,
 	info->enable_sw_safety_timer =
 			of_property_read_bool(np, "enable_sw_safety_timer");
 	info->sw_safety_timer_setting = info->enable_sw_safety_timer;
+	if (info->enable_sw_safety_timer) {
+		if (of_property_read_u32(np,
+			"sw_safety_timer_reset_time", &val) >= 0) {
+			info->sw_safety_timer_reset_time = val;
+		} else {
+			chr_err("use default sw_safety_timer_reset_time:%d\n",
+				DEFAULT_SW_SAFETY_TIMER_RESET_TIME);
+			info->sw_safety_timer_reset_time =
+				DEFAULT_SW_SAFETY_TIMER_RESET_TIME;
+		}
+	}
+
 	info->enable_sw_jeita = of_property_read_bool(np, "enable_sw_jeita");
 	info->enable_pe_plus = of_property_read_bool(np, "enable_pe_plus");
 	info->enable_pe_2 = of_property_read_bool(np, "enable_pe_2");
@@ -2051,6 +2380,27 @@ static int mtk_charger_parse_dt(struct charger_manager *info,
 	else {
 		chr_err("use default BATTERY_CV:%d\n", BATTERY_CV);
 		info->data.battery_cv = BATTERY_CV;
+	}
+
+	info->enable_bat_eoc_protect = of_property_read_bool(np,
+		"enable_bat_eoc_protect");
+
+	if (of_property_read_u32(np, "soc_exit_eoc", &val) >= 0) {
+		info->soc_exit_eoc = val;
+	} else {
+		chr_err("use default soc_exit_eoc:%d\n",
+			DEFAULT_BAT_SOC_EXIT_EOC);
+		info->soc_exit_eoc =
+			DEFAULT_BAT_SOC_EXIT_EOC;
+	}
+
+	if (of_property_read_u32(np, "bat_eoc_protect_reset_time", &val) >= 0) {
+		info->bat_eoc_protect_reset_time = val;
+	} else {
+		chr_err("use default bat_eoc_protect_reset_time:%d\n",
+			DEFAULT_BAT_EOC_PROTECT_RESET_TIME);
+		info->bat_eoc_protect_reset_time =
+			DEFAULT_BAT_EOC_PROTECT_RESET_TIME;
 	}
 
 	if (of_property_read_u32(np, "max_charger_voltage", &val) >= 0)
@@ -2343,6 +2693,16 @@ static int mtk_charger_parse_dt(struct charger_manager *info,
 		chr_err("use default TEMP_NEG_10_THRES:%d\n",
 			TEMP_NEG_10_THRES);
 		info->data.temp_neg_10_thres = TEMP_NEG_10_THRES;
+	}
+
+	if (of_property_read_u32(np, "temp_t0_charging_current_limit",
+		&val) >= 0) {
+		info->data.temp_t0_charging_current_limit = val;
+	} else {
+		chr_err("use default temp_t0_charging_current_limit:%d\n",
+			TEMP_T0_DEFAULT_CHARGING_CURRENT);
+		info->data.temp_t0_charging_current_limit =
+			TEMP_T0_DEFAULT_CHARGING_CURRENT;
 	}
 
 	/* battery temperature protection */
@@ -2716,6 +3076,50 @@ static int mtk_charger_parse_dt(struct charger_manager *info,
 			MAX_CHARGING_TIME);
 		info->data.max_charging_time = MAX_CHARGING_TIME;
 	}
+
+	if (of_property_read_u32(np, "top_off_mode_time_threshold", &val) >= 0) {
+		info->top_off_mode_time_threshold = val;
+		chr_debug("%s: top_off_mode_time_threshold: %ld\n",
+			__func__, info->top_off_mode_time_threshold);
+	} else {
+		chr_err("use default top_off_mode_time_threshold:%d\n",
+				DEFAULT_TOP_OFF_MODE_TIME_THRESHOLD);
+		info->top_off_mode_time_threshold =
+			DEFAULT_TOP_OFF_MODE_TIME_THRESHOLD;
+	}
+
+	info->enable_top_off_mode_debounce = of_property_read_bool(np,
+		"enable_top_off_mode_debounce");
+
+	if (of_property_read_u32(np, "top_off_mode_keep_time", &val) >= 0) {
+		info->top_off_mode_keep_time = val;
+		chr_debug("%s: top_off_mode_keep_time: %ld\n",
+			__func__, info->top_off_mode_keep_time);
+	} else {
+		chr_err("use default top_off_mode_keep_time:%d\n",
+				DEFAULT_TOP_OFF_MODE_KEEP_TIME);
+		info->top_off_mode_keep_time = DEFAULT_TOP_OFF_MODE_KEEP_TIME;
+	}
+
+	if (of_property_read_u32(np, "vbat_exit_top_off_mode", &val) >= 0) {
+		info->vbat_exit_top_off_mode = val;
+		chr_debug("%s: vbat_exit_top_off_mode: %d\n",
+			__func__, info->vbat_exit_top_off_mode);
+	} else {
+		info->vbat_exit_top_off_mode = 0;
+	}
+
+	if (of_property_read_u32(np, "top_off_mode_cv", &val) >= 0) {
+		info->top_off_mode_cv = val;
+		chr_debug("%s: top_off_mode_cv: %d\n",
+			__func__, info->top_off_mode_cv);
+	} else {
+		chr_err("use default top_off_mode_cv:%d\n",
+			DEFAULT_TOP_OFF_CHARGING_CV);
+		info->top_off_mode_cv = DEFAULT_TOP_OFF_CHARGING_CV;
+	}
+
+	adapter_power_detection_parse_dt(info, dev);
 
 	if (of_property_read_u32(np, "bc12_charger", &val) >= 0)
 		info->data.bc12_charger = val;
@@ -3150,6 +3554,14 @@ static int mtk_charger_setup_files(struct platform_device *pdev)
 		goto _out;
 
 	ret = device_create_file(&(pdev->dev), &dev_attr_ADC_Charger_Voltage);
+	if (ret)
+		goto _out;
+
+	ret = device_create_file(&(pdev->dev), &dev_attr_custom_plugin_time);
+	if (ret)
+		goto _out;
+
+	ret = device_create_file(&(pdev->dev), &dev_attr_top_off_mode);
 	if (ret)
 		goto _out;
 
@@ -3984,6 +4396,8 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	atomic_set(&info->enable_kpoc_shdn, 1);
 	info->charger_wakelock = wakeup_source_register(NULL, "charger suspend wakelock");
 	spin_lock_init(&info->slock);
+	info->cable_wakelock = wakeup_source_register(NULL,
+		"cable_suspend_wakelock");
 
 	/* init thread */
 	init_waitqueue_head(&info->wait_que);
@@ -3997,6 +4411,13 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	info->chg2_data.thermal_input_current_limit = -1;
 	info->dvchg1_data.thermal_input_current_limit = -1;
 	info->dvchg2_data.thermal_input_current_limit = -1;
+
+	info->custom_charging_cv = -1;
+	info->custom_plugin_time = 0;
+	info->top_off_mode_enable = 0;
+
+	info->disconnect_time.tv_sec = 0 - max(info->top_off_mode_keep_time,
+		info->sw_safety_timer_reset_time);
 
 	info->sw_jeita.error_recovery_flag = true;
 
