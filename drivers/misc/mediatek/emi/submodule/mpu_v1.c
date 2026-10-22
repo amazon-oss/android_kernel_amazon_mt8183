@@ -16,6 +16,7 @@
 #include <linux/arm-smccc.h>
 #include <linux/soc/mediatek/mtk_sip_svc.h>
 #include <mt-plat/sync_write.h>
+#include <mt-plat/mtk_secure_api.h>
 #include <mt-plat/mtk_ccci_common.h>
 #ifdef CONFIG_MTK_AEE_FEATURE
 #include <mt-plat/aee.h>
@@ -72,11 +73,16 @@ static const char *id2name(unsigned int axi_id, unsigned int port_id)
 static unsigned int emi_mpu_read_protection(
 	unsigned int reg_type, unsigned int region, unsigned int dgroup)
 {
-	struct arm_smccc_res smc_res;
-
-	arm_smccc_smc(MTK_SIP_EMIMPU_CONTROL, MTK_EMIMPU_READ,
-		reg_type, region, dgroup, 0, 0, 0, &smc_res);
-	return (unsigned int)smc_res.a0;
+	switch (reg_type) {
+	case MTK_EMIMPU_READ_SA:
+		return emi_mpu_smc_read(EMI_MPU_SA(region));
+	case MTK_EMIMPU_READ_EA:
+		return emi_mpu_smc_read(EMI_MPU_EA(region));
+	case MTK_EMIMPU_READ_APC:
+		return emi_mpu_smc_read(EMI_MPU_APC(region, dgroup));
+	default:
+		return 0;
+	}
 }
 
 static void clear_violation(void)
@@ -206,7 +212,6 @@ static irqreturn_t violation_irq(int irq, void *dev_id)
 int emi_mpu_set_protection(struct emi_region_info_t *region_info)
 {
 	unsigned int start, end;
-	struct arm_smccc_res smc_res;
 	int i;
 
 	if (region_info->region >= EMI_MPU_REGION_NUM) {
@@ -221,8 +226,7 @@ int emi_mpu_set_protection(struct emi_region_info_t *region_info)
 	for (i = EMI_MPU_DGROUP_NUM - 1; i >= 0; i--) {
 		end = (unsigned int)(region_info->end >> EMI_MPU_ALIGN_BITS) |
 			(i << 24);
-		arm_smccc_smc(MTK_SIP_EMIMPU_CONTROL, MTK_EMIMPU_SET,
-			start, end, region_info->apc[i], 0, 0, 0, &smc_res);
+		emi_mpu_smc_protect(start, end, region_info->apc[i]);
 	}
 
 	return 0;
@@ -233,7 +237,6 @@ int emi_mpu_set_single_permission(unsigned int region,
 				  unsigned int domain,
 				  unsigned int permission)
 {
-	struct arm_smccc_res smc_res;
 	unsigned int old_apc, new_apc;
 	unsigned long long start, end;
 	int i;
@@ -271,9 +274,8 @@ int emi_mpu_set_single_permission(unsigned int region,
 			end = (end << EMI_MPU_ALIGN_BITS) + DRAM_OFFSET;
 			end = end >> EMI_MPU_ALIGN_BITS;
 
-			arm_smccc_smc(MTK_SIP_EMIMPU_CONTROL, MTK_EMIMPU_SET,
-				(region << 24) | start, (i << 24) | end,
-				new_apc, 0, 0, 0, &smc_res);
+			emi_mpu_smc_protect((region << 24) | start,
+				(i << 24) | end, new_apc);
 		} else {
 			pr_debug("[EMI] don't need to set apc\n");
 			continue;
@@ -286,16 +288,13 @@ EXPORT_SYMBOL(emi_mpu_set_single_permission);
 
 int emi_mpu_clear_protection(struct emi_region_info_t *region_info)
 {
-	struct arm_smccc_res smc_res;
-
 	if (region_info->region > EMI_MPU_REGION_NUM) {
 		pr_info("[MPU] can not support region %u\n",
 			region_info->region);
 		return -1;
 	}
 
-	arm_smccc_smc(MTK_SIP_EMIMPU_CONTROL, MTK_EMIMPU_CLEAR,
-		region_info->region, 0, 0, 0, 0, 0, &smc_res);
+	emi_mpu_smc_clear(region_info->region);
 
 	return 0;
 }
