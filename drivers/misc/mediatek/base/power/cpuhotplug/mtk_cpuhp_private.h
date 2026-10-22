@@ -9,19 +9,6 @@
 #include <linux/soc/mediatek/mtk_sip_svc.h>
 #include <linux/arm-smccc.h>
 
-/* CPU operations */
-#define MTK_SIP_POWER_DOWN_CLUSTER \
-	MTK_SIP_SMC_CMD(0X210)
-#define MTK_SIP_POWER_UP_CLUSTER \
-	MTK_SIP_SMC_CMD(0X211)
-#define MTK_SIP_POWER_DOWN_CORE \
-	MTK_SIP_SMC_CMD(0X212)
-#define MTK_SIP_POWER_UP_CORE \
-	MTK_SIP_SMC_CMD(0X213)
-#define MTK_SIP_POWER_FLOW_DEBUG \
-	MTK_SIP_SMC_CMD(0X214)
-
-
 static inline void poweron_cluster(unsigned int cluster)
 {
 	struct arm_smccc_res res;

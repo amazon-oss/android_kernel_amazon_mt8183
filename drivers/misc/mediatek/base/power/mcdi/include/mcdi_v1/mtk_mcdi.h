@@ -7,17 +7,8 @@
 #define __MTK_MCDI_H__
 
 #include <linux/arm-smccc.h>
+#include <linux/soc/mediatek/mtk_sip_svc.h>
 #include <mt-plat/mboot_params.h>
-
-#ifdef CONFIG_ARM64
-#define MTK_SIP_SMC_AARCH_BIT                   0x40000000
-#else
-#define MTK_SIP_SMC_AARCH_BIT                   0x00000000
-#endif
-
-/* MCDI related SMC call */
-#define MTK_SIP_KERNEL_MCDI_ARGS \
-	(0x82000231 | MTK_SIP_SMC_AARCH_BIT)
 
 enum {
 	MCDI_SMC_EVENT_ASYNC_WAKEUP_EN = 0,
