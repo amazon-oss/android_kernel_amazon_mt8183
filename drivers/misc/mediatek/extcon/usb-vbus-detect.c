@@ -18,7 +18,6 @@
 #include <linux/dma-mapping.h>
 #include <linux/platform_device.h>
 #include <linux/irq.h>
-#include <linux/switch.h>
 #include <linux/sched.h>
 #include <linux/module.h>
 #include <linux/of.h>
@@ -34,9 +33,10 @@
 #include <linux/mutex.h>
 #include <linux/debugfs.h>
 #include <linux/seq_file.h>
-#include <xhci-mtk-driver.h>
-#include <mtk-phy-ext.h>
-#include <musb_core.h>
+#include <linux/interrupt.h>
+#include <linux/pinctrl/consumer.h>
+#include "extcon-mtk-usb.h"
+#include "usb-vbus-detect.h"
 
 struct usb_vbusd {
 	struct device	*dev;	/* the "inherit" device */
@@ -88,6 +88,7 @@ static struct usb_vbusd *mtk_vbusd_get_handle(void)
 	return vbusd;
 }
 
+#ifdef CONFIG_USB_PHYCHK_EXTCONN
 int mtk_vbusd_get_linetype(void)
 {
 	int ret;
@@ -104,6 +105,7 @@ int mtk_vbusd_get_linetype(void)
 
 	return ret;
 }
+#endif
 
 int mtk_vbusd_enable(bool on)
 {
@@ -273,7 +275,7 @@ static void mtk_vbusd_workqueue(struct work_struct *data)
 			vbusd->gpio_dts, val,
 			sztrigger[val], __LINE__);
 		if (id) {
-			mt_usb_connect();
+			mt_usb_connect_v1();
 			vbusd->gpio_state = 1;
 		} else
 			dev_info(vbusd->dev,
@@ -288,7 +290,7 @@ static void mtk_vbusd_workqueue(struct work_struct *data)
 			vbusd->gpio_dts, val,
 			sztrigger[val], __LINE__);
 		if (id || vbusd->gpio_state) {
-			mt_usb_disconnect();
+			mt_usb_disconnect_v1();
 			vbusd->gpio_state = 0;
 		} else
 		   dev_info(vbusd->dev,
@@ -639,3 +641,27 @@ void mtk_vbusd_denit(void)
 		kfree(vbusd);
 	}
 }
+
+static int mtk_vbusd_probe(struct platform_device *pdev)
+{
+	return mtk_vbusd_init(pdev);
+}
+
+static const struct of_device_id mtk_vbusd_of_match[] = {
+	{ .compatible = "mediatek,usb_iddig_bi_eint", },
+	{ },
+};
+
+static struct platform_driver mtk_vbusd_driver = {
+	.probe = mtk_vbusd_probe,
+	.driver = {
+		.name = "mtk-usb-vbusd",
+		.of_match_table = mtk_vbusd_of_match,
+	},
+};
+
+static int __init mtk_vbusd_driver_init(void)
+{
+	return platform_driver_register(&mtk_vbusd_driver);
+}
+late_initcall_sync(mtk_vbusd_driver_init);
