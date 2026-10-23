@@ -30,6 +30,23 @@ config TOUCHSCREEN_PHYSICAL_ROTATION_WITH_LCM
 	  the reported coordination to diagonal position.
 
 	  If unsure, say Y.
+
+config TOUCHSCREEN_MTK_FT5726
+	tristate "FT5726 Touchscreen"
+	help
+	  Say Y here if you have FT5726 touchscreen,
+	  connected to your system.
+          To compile this dirver as a module, choose M here: the
+          module will be called.
+
+config TOUCHSCREEN_DUAL_POWER
+	bool "Touch Screen dual power source support"
+	default n
+	help
+	  Say Y here if you support Touch Screen Dual Power Source
+
+	  If unsure, say N.
+
 config TOUCHSCREEN_MTK_SOLOMON
 	bool "SOLOMON for Mediatek package"
 	default n
