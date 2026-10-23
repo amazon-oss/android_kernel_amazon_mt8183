@@ -2443,6 +2443,9 @@ UINT32 DSI_dcs_read_lcm_reg_v2(enum DISP_MODULE_ENUM module,
 			return 0;
 		}
 
+		DSI_OUTREGBIT(cmdq, struct DSI_INT_STATUS_REG,
+			      DSI_REG[d]->DSI_INTSTA, RD_RDY, 0x00000000);
+
 		/* read data */
 		DSI_OUTREG32(cmdq, &read_data0,
 			     AS_UINT32(&DSI_REG[d]->DSI_RX_DATA0));
