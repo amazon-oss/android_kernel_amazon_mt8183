@@ -4,6 +4,7 @@ ccflags-$(CONFIG_TCPC_CLASS) += -I$(srctree)/drivers/misc/mediatek/typec/tcpc/in
 ccflags-$(CONFIG_MTK_USB_TYPEC_U3_MUX) += -I$(srctree)/drivers/misc/mediatek/typec/switch
 
 obj-$(CONFIG_EXTCON_MTK_USB) += extcon-mtk-usb.o
+obj-$(CONFIG_USB_VBUSDET_IN_GPIO) += usb-vbus-detect.o
 
 #ADAPT_CHARGER_V1/ADAPT_PSY_V1 used to adapt charger/psy v1
 ifeq (y, $(filter y, $(CONFIG_MACH_MT6877) $(CONFIG_MACH_MT6768) $(CONFIG_MACH_MT6781) \
