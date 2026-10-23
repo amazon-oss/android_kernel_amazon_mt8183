@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2018 MediaTek Inc.
+ */
+
+#include "mt8183.dts"
+#include "mediatek/mt8183-amazon-maverick.dtsi"
+
+/ {
+	version = "evt";
+};
+
+&i2c0 {
+	focal_touch@38 {
+		compatible = "mediatek,cap_touch";
+		reg = <0x38>;
+		interrupt-parent = <&pio>;
+		interrupts = <1 IRQ_TYPE_EDGE_FALLING 1 0>;
+		int-gpio = <&pio 1 0>;
+		rst-gpio = <&pio 2 0>;
+	};
+};
+
+&led6 {
+	brightness-normalize-table = <
+		/* <panel-id base scale def> */
+		0 410 410 81 /*INX*/
+		1 410 410 81 /*BOE*/
+		2 373 373 81 /*KD(CPT)*/
+		3 373 373 81 /*KD(INX)*/
+	>;
+};

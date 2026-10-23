@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2018 MediaTek Inc.
+ */
+
+#include "mt8183.dts"
+#include "mediatek/mt8183-amazon-maverick.dtsi"
+
+/ {
+	version = "proto";
+	/delete-node/ rt-pd-manager;
+};
+
+&led6 {
+	/delete-property/ brightness-normalize-enable;
+	/delete-property/ chosen-id;
+	/delete-property/ brightness-normalize-count;
+	/delete-property/ brightness-normalize-table;
+};
+
+&i2c0 {
+	/delete-node/ gt9xx@5d;
+
+	focal_touch@38 {
+		compatible = "mediatek,cap_touch";
+		reg = <0x38>;
+		interrupt-parent = <&pio>;
+		interrupts = <1 IRQ_TYPE_EDGE_FALLING 1 0>;
+		int-gpio = <&pio 1 0>;
+		rst-gpio = <&pio 2 0>;
+	};
+};
+
+&charger {
+	min_charger_voltage = <4400000>;
+	ac_charger_input_current = <1800000>;
+	ac_charger_current = <2050000>;
+
+	/delete-property/ power_detection_en;
+	/delete-property/ aicl_trigger_iusb;
+	/delete-property/ aicl_trigger_ichg;
+	/delete-property/ adapter_9w_aicl_min;
+	/delete-property/ adapter_12w_aicl_min;
+	/delete-property/ adapter_5w_iusb_lim;
+	/delete-property/ adapter_9w_iusb_lim;
+	/delete-property/ adapter_12w_iusb_lim;
+};
+
+&mt6370_chg {
+	ichg = <2000000>;		/* uA */
+	mivr = <4400000>;		/* uV */
+	/delete-property/ aicl_vth_offset;
+	/delete-property/ aicl_err_h;
+	/delete-property/ aicl_err_l;
+};
+
+&i2c5 {
+	/delete-node/ usb_type_c@4e;
+};
+
+&bat_gm30 {
+	R_FG_VALUE = <(5)>;
+	CAR_TUNE_VALUE = <(106)>;
+};
+
+&i2c1 {
+	/delete-node/ ltr578@53;
+	/delete-node/ bma2xx@19;
+	/delete-node/ stk8baxx@18;
+
+	bma2xx:bma2xx@18 {
+		compatible = "mediatek,gsensor";
+		i2c_num = <1>;
+		reg = <0x18>;
+		i2c_addr = <0x18 0 0 0>;
+		direction = <5>;
+		power_id = <0xffff>;
+		power_vol = <0>;
+		firlen = <0>;
+		is_batch_supported = <0>;
+	};
+};
+
+&mt_pmic_vcamd_ldo_reg {
+	regulator-name = "vcamd";
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	regulator-default-on = <2>; /* 0:skip, 1: off, 2:on */
+	regulator-boot-on;
+	regulator-always-on;
+	status = "okay";
+};

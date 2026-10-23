@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2018 MediaTek Inc.
+ */
+
+#include "mt8183.dts"
+#include "mediatek/mt8183-amazon-maverick.dtsi"
+
+/ {
+	version = "hvt1p1";
+};

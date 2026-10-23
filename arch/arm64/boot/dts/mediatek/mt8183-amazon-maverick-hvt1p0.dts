@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2018 MediaTek Inc.
+ */
+
+#include "mt8183.dts"
+#include "mediatek/mt8183-amazon-maverick.dtsi"
+
+/ {
+	version = "hvt1p0";
+	/delete-node/ rt-pd-manager;
+};
+
+&charger {
+	min_charger_voltage = <4400000>;
+	ac_charger_input_current = <1800000>;
+	ac_charger_current = <2050000>;
+
+	/delete-property/ power_detection_en;
+	/delete-property/ aicl_trigger_iusb;
+	/delete-property/ aicl_trigger_ichg;
+	/delete-property/ adapter_9w_aicl_min;
+	/delete-property/ adapter_12w_aicl_min;
+	/delete-property/ adapter_5w_iusb_lim;
+	/delete-property/ adapter_9w_iusb_lim;
+	/delete-property/ adapter_12w_iusb_lim;
+};
+
+&mt6370_chg {
+	ichg = <2000000>;		/* uA */
+	mivr = <4400000>;		/* uV */
+	/delete-property/ aicl_vth_offset;
+	/delete-property/ aicl_err_h;
+	/delete-property/ aicl_err_l;
+};
+
+&i2c5 {
+	/delete-node/ usb_type_c@4e;
+};
+
+&bat_gm30 {
+	CAR_TUNE_VALUE = <(101)>;
+};
