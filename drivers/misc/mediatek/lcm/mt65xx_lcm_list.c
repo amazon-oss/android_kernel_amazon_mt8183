@@ -1203,6 +1203,10 @@ struct LCM_DRIVER *lcm_driver_list[] = {
 	&nt51021h_wuxga_vdo_oncell_boe_lcm_drv,
 #endif
 
+#if defined(OTA7290B_WUXGA_DSI_VDO_MVK)
+	&ota7290b_wuxga_dsi_vdo_mvk_lcm_drv,
+#endif
+
 #if defined(NT51021_WUXGA_DSI_VDO_MVK)
 	&nt51021_wuxga_dsi_vdo_mvk_lcm_drv,
 #endif
