@@ -1227,6 +1227,15 @@ struct LCM_DRIVER *lcm_driver_list[] = {
 	&nt36523_wuxga_dsi_vdo_lcm_drv,
 #endif
 
+#if defined(JD936X_WXGA_DSI_VDO_ATHENA)
+	&jd936x_wxga_dsi_vdo_athena_st_kd_hsd_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_kd_hsd_new_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_kd_hsd_proto_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_boe_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_boe_new_lcm_drv,
+	&jd936x_wxga_dsi_vdo_athena_st_inx_lcm_drv,
+#endif
+
 #if defined(HX83112B_FHDP_DSI_VDO_AUO_RT4801)
 	&hx83112b_fhdp_dsi_vdo_auo_rt4801_lcm_drv,
 #endif
