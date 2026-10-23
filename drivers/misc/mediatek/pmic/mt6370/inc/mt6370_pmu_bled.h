@@ -52,6 +52,15 @@ extern void mt6370_bled_set_brightness(uint32_t level);
 /* MT6370_PMU_REG_BLCTRL : 0xA3 */
 #define MT6370_BLED_RAMPTSHFT (4)
 
+#ifdef CONFIG_FADE_IN_OUT_FEATURE_FOR_CABC
+#define MT6370_RAMP_MASK			(0xF0)
+
+#define MT6370_PWM_HYS_EN_MASK		(0x04)
+#define MT6370_PWM_HYS_VAL_MASK		(0x03)
+#define MT6370_PWM_HYS_EN_SHIFT		(2)
+#define MT6370_PWM_HYS_VAL_SHIFT	(0)
+#endif
+
 /* MT6370_PMU_REG_BLDIM2 : 0xA6 */
 #define MT6370_DIM2_MASK (0x07)
 

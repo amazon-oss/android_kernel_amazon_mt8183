@@ -56,6 +56,14 @@ config MT6370_PMU_BLED
 	  Say Y here to enable support for
 	  MT6370 Backlight LED device.
 
+config FADE_IN_OUT_FEATURE_FOR_CABC
+	bool "MT6370 PMU BLED ramp up/down"
+	depends on MT6370_PMU_BLED
+	help
+	  This selects for support MT6370 PMU Backlight change
+	  more smoothly via BLED ramp up/dowm HW mechanism
+	  Say Y here to enable support
+
 config MT6370_PMU_RGBLED
 	bool "MT6370 PMU RGBLED Part"
 	depends on LEDS_CLASS && MFD_MT6370_PMU
