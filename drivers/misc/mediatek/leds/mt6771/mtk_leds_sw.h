@@ -44,6 +44,11 @@ typedef int (*cust_set_brightness) (int level);
 #define MT_LED_INTERNAL_LEVEL_BIT_CNT 10
 #endif
 
+#define MTK_LED_CUST_BRI_TABLE_ENTRY_SIZE 3
+#define MTK_LED_CUST_BRI_TABLE_ENTRY_INDEX_BRI 0
+#define MTK_LED_CUST_BRI_TABLE_ENTRY_INDEX_SLOP 1
+#define MTK_LED_CUST_BRI_TABLE_ENTRY_INDEX_INTERCEPT 2
+
 /******************************************************************************
  *  for PMIC
  *****************************************************************************/
@@ -145,12 +150,17 @@ struct PWM_config {
  *    PMIC: enum mt65xx_led_pmic
  *    CUST: custom set brightness function pointer
  * config_data: pwm config data
+ * cust_bri_table: customized brightness convert table
+ * ncust_table: cust_bri_table triplet number
  */
 struct cust_mt65xx_led {
 	char *name;
 	enum mt65xx_led_mode mode;
 	long data;
 	struct PWM_config config_data;
+	const char *default_trigger;
+	s32 *cust_bri_table;
+	int ncust_table;
 };
 
 /**

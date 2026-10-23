@@ -552,12 +552,19 @@ static int mt65xx_leds_probe(struct platform_device *pdev)
 
 		g_leds_data[i]->cdev.brightness_set = mt65xx_led_set;
 		g_leds_data[i]->cdev.blink_set = mt65xx_blink_set;
+		g_leds_data[i]->cdev.default_trigger =
+			cust_led_list[i].default_trigger;
 
 		INIT_WORK(&g_leds_data[i]->work, mt_mt65xx_led_work);
 
 		ret = led_classdev_register(&pdev->dev, &g_leds_data[i]->cdev);
 		if (ret)
 			goto err;
+
+		g_leds_data[i]->cust.ncust_table =
+			cust_led_list[i].ncust_table;
+		g_leds_data[i]->cust.cust_bri_table =
+			cust_led_list[i].cust_bri_table;
 
 #ifdef CONTROL_BL_TEMPERATURE
 		if (strcmp(g_leds_data[i]->cdev.name, "lcd-backlight") == 0) {
@@ -596,6 +603,8 @@ static int mt65xx_leds_probe(struct platform_device *pdev)
 		for (i = i - 1; i >= 0; i--) {
 			if (!g_leds_data[i])
 				continue;
+			if (g_leds_data[i]->cust.cust_bri_table)
+				kfree(g_leds_data[i]->cust.cust_bri_table);
 			led_classdev_unregister(&g_leds_data[i]->cdev);
 			cancel_work_sync(&g_leds_data[i]->work);
 			kfree(g_leds_data[i]);
@@ -614,6 +623,8 @@ static int mt65xx_leds_remove(struct platform_device *pdev)
 	for (i = 0; i < MT65XX_LED_TYPE_TOTAL; i++) {
 		if (!g_leds_data[i])
 			continue;
+		if (g_leds_data[i]->cust.cust_bri_table)
+			kfree(g_leds_data[i]->cust.cust_bri_table);
 		led_classdev_unregister(&g_leds_data[i]->cdev);
 		cancel_work_sync(&g_leds_data[i]->work);
 		kfree(g_leds_data[i]);

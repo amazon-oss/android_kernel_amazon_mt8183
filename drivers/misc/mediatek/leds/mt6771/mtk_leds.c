@@ -288,6 +288,7 @@ struct cust_mt65xx_led *get_cust_led_dtsi(void)
 	int i, ret;
 	int mode, data;
 	int pwm_config[5] = { 0 };
+	int ntable;
 
 	if (pled_dtsi)
 		goto out;
@@ -376,6 +377,50 @@ struct cust_mt65xx_led *get_cust_led_dtsi(void)
 			} else
 				pr_info
 				    ("led dts can't get pwm config\n");
+
+			ret = of_property_read_string(led_node,
+					"linux,default-trigger",
+					&pled_dtsi[i].default_trigger);
+			if (!ret)
+				pr_debug("%s default trigger %s\n",
+					 pled_dtsi[i].name,
+					 pled_dtsi[i].default_trigger);
+			else
+				pled_dtsi[i].default_trigger = NULL;
+
+			/* read custom brightness table */
+			pled_dtsi[i].cust_bri_table = NULL;
+			pled_dtsi[i].ncust_table = 0;
+			ntable = of_property_count_elems_of_size(led_node,
+					"custom-brightness-table",
+					sizeof(u32));
+			if (ntable < 0) {
+				pr_info("custom brightness table is not provided\n");
+			} else if (ntable == 0) {
+				pr_info("custom brightness table is empty\n");
+			} else if (ntable % MTK_LED_CUST_BRI_TABLE_ENTRY_SIZE) {
+				pr_err("custom brightness table format wrong\n");
+			} else {
+				pled_dtsi[i].cust_bri_table =
+					kzalloc(sizeof(*pled_dtsi[i].cust_bri_table) *
+					ntable, GFP_KERNEL);
+				if (!pled_dtsi[i].cust_bri_table) {
+					pr_err("%s failed to allocate cust brightness table memory\n",
+					       pled_dtsi[i].name);
+				} else {
+					ret = of_property_read_u32_array(led_node,
+							"custom-brightness-table",
+							(u32 *)pled_dtsi[i].cust_bri_table,
+							ntable);
+					if (ret < 0) {
+						pr_err("%s failed to read cust brightness table: %d\n",
+						       pled_dtsi[i].name, ret);
+					} else {
+						pled_dtsi[i].ncust_table = ntable /
+						MTK_LED_CUST_BRI_TABLE_ENTRY_SIZE;
+					}
+				}
+			}
 
 #ifdef CONFIG_NORMALIZE_PANEL_BRIGHTNESS_SUPPORT
 			if (strncmp(pled_dtsi[i].name, "lcd-backlight",
@@ -889,17 +934,50 @@ void mt_mt65xx_led_work(struct work_struct *work)
 	mutex_unlock(&leds_mutex);
 }
 
+static int mt_led_convert_level(struct mt65xx_led_data *led_data,
+				enum led_brightness level)
+{
+	int i = 0;
+
+	if (led_data->cust.cust_bri_table && led_data->cust.ncust_table) {
+		for (i = 0; i < led_data->cust.ncust_table; i++) {
+			if (level <= led_data->cust.cust_bri_table[
+				MTK_LED_CUST_BRI_TABLE_ENTRY_SIZE * i +
+				MTK_LED_CUST_BRI_TABLE_ENTRY_INDEX_BRI])
+				break;
+		}
+
+		if (i < led_data->cust.ncust_table)
+			return (led_data->cust.cust_bri_table[
+				MTK_LED_CUST_BRI_TABLE_ENTRY_SIZE * i +
+				MTK_LED_CUST_BRI_TABLE_ENTRY_INDEX_SLOP] *
+				level +
+				led_data->cust.cust_bri_table[
+				MTK_LED_CUST_BRI_TABLE_ENTRY_SIZE * i +
+				MTK_LED_CUST_BRI_TABLE_ENTRY_INDEX_INTERCEPT]);
+		else
+			pr_err("level %d out of cust brightness table range %d",
+			       level, led_data->cust.cust_bri_table[
+			       MTK_LED_CUST_BRI_TABLE_ENTRY_SIZE *
+			       (led_data->cust.ncust_table - 1)]);
+	}
+
+	return (((1 << MT_LED_INTERNAL_LEVEL_BIT_CNT) - 1) * level + 127) / 255;
+}
+
 void mt_mt65xx_led_set(struct led_classdev *led_cdev, enum led_brightness level)
 {
 	struct mt65xx_led_data *led_data =
 	    container_of(led_cdev, struct mt65xx_led_data, cdev);
 	/* unsigned long flags; */
 	/* spin_lock_irqsave(&leds_lock, flags); */
+	int cust_level;
 
 #ifdef CONFIG_NORMALIZE_PANEL_BRIGHTNESS_SUPPORT
 	/* backlight brightness normalize */
 	level = led_normalize_brightness_level(level);
 #endif
+	cust_level = mt_led_convert_level(led_data, level);
 
 #ifdef CONFIG_MTK_AAL_SUPPORT
 	if (led_data->level != level) {
@@ -946,14 +1024,10 @@ void mt_mt65xx_led_set(struct led_classdev *led_cdev, enum led_brightness level)
 				    255;
 			}
 			backlight_debug_log(led_data->level, level);
-			disp_pq_notify_backlight_changed((((1 <<
-					MT_LED_INTERNAL_LEVEL_BIT_CNT)
-						- 1) * level +
-						127) / 255);
+			disp_pq_notify_backlight_changed(cust_level);
 			if (led_data->cust.mode == MT65XX_LED_MODE_CUST_BLS_PWM)
 				mt_mt65xx_led_set_cust(&led_data->cust,
-					((((1 << MT_LED_INTERNAL_LEVEL_BIT_CNT)
-						- 1) * level + 127) / 255));
+						       cust_level);
 			else
 				mt_mt65xx_led_set_cust(&led_data->cust, level);
 		}
