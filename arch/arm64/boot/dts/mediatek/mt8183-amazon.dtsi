@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2018 MediaTek Inc.
+ */
+
+/ {
+	aliases {
+		mmc0 = &msdc0;
+		mmc1 = &msdc1;
+	};
+
+	mt_soc_ap_dmic_pcm_capture {
+		compatible = "mediatek,mt_soc_pcm_ap_dmic_capture";
+	};
+
+	mt_soc_pcm_hw_merge_capture {
+		compatible = "mediatek,mt_soc_pcm_hw_merge_capture";
+	};
+
+	mtee {
+		compatible = "mediatek,mtee";
+		clocks = <&infracfg_ao INFRACFG_AO_TRNG_CG>;
+		clock-names = "TRNG";
+	};
+};
+
+&chosen {
+	/* Legacy bootloader does not set kaslr-seed, so delete
+	 * the property to stop Linux from using a zero seed.
+	 */
+	/delete-property/ kaslr-seed;
+};
+
+&reserved_memory {
+	ram_console-reserved-memory@54400000 {
+		compatible = "mediatek,ram_console";
+		reg = <0 0x54400000 0 0x10000>;
+	};
+
+	pstore-reserved-memory@54410000 {
+		compatible = "ramoops";
+		reg = <0 0x54410000 0 0xe0000>;
+		record-size = <0x1000>;
+		console-size = <0x40000>;
+		ftrace-size = <0x1000>;
+		pmsg-size = <0x10000>;
+	};
+
+	minirdump-reserved-memory@544f0000 {
+		compatible = "mediatek,minirdump";
+		reg = <0 0x544f0000 0 0x10000>;
+	};
+};
