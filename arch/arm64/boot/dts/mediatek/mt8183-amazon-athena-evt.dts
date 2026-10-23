@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2020 MediaTek Inc.
+ */
+
+#include "mt8183.dts"
+#include "mediatek/mt8183-amazon-athena.dtsi"
+
+/ {
+	compatible = "amzn,athena-evt", "amzn,athena";
+};

@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2020 MediaTek Inc.
+ */
+
+#include "mt8183.dts"
+#include "mediatek/mt8183-amazon-athena.dtsi"
+
+/ {
+	compatible = "amzn,athena-proto", "amzn,athena";
+};
+
+&i2c4 {
+	alc5616: alc5616@1b {
+		compatible = "realtek,rt5616-amzn";
+		reg = <0x1b>;
+		avdd-supply = <&mt_pmic_vrf18_ldo_reg>;
+		/* hw_mode=1 for differential 0 for Single_end*/
+		hw_mode= <0>;
+		/* Athena Buzz and Pop SW solution */
+		depop_mode= <1>;
+		/* Athena add a AMP control @ GPIO1*/
+		amp_control = <1>;
+	};
+	tas5805m: tas5805m@2d {
+		status = "disabled";
+	};
+};
