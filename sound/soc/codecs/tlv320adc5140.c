@@ -319,14 +319,14 @@ static const struct snd_kcontrol_new adc5140_snd_controls_b[] = {
 		adc5140_reset_set),
 };
 
-static void adc5140_reset(struct snd_soc_codec *codec)
+static void adc5140_reset(struct snd_soc_component *component)
 {
 #if SW_RESET_ENABLED
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
 #endif
-	dev_info(codec->dev, "%s:+\n", __func__);
+	dev_info(component->dev, "%s:+\n", __func__);
 
-	snd_soc_write(codec, ADC5140_SLEEP_CFG,
+	snd_soc_component_write(component, ADC5140_SLEEP_CFG,
 			ADC5140_WAKE_UP);
 	mdelay(10);
 
@@ -334,19 +334,19 @@ static void adc5140_reset(struct snd_soc_codec *codec)
 	regcache_cache_only(adc5140->regmap, true);
 	regcache_mark_dirty(adc5140->regmap);
 
-	snd_soc_write(codec, ADC5140_SW_RESET,
+	snd_soc_component_write(component, ADC5140_SW_RESET,
 			ADC5140_RESET);
 	mdelay(20);
 
 	regcache_cache_only(adc5140->regmap, false);
 	regcache_sync(adc5140->regmap);
 
-	snd_soc_write(codec, ADC5140_SLEEP_CFG,
+	snd_soc_component_write(component, ADC5140_SLEEP_CFG,
 			ADC5140_WAKE_UP);
 	mdelay(10);
 #endif
 
-	dev_info(codec->dev, "%s:-\n", __func__);
+	dev_info(component->dev, "%s:-\n", __func__);
 }
 
 static int adc5140_reset_get(struct snd_kcontrol *kcontrol,
@@ -358,15 +358,15 @@ static int adc5140_reset_get(struct snd_kcontrol *kcontrol,
 static int adc5140_reset_set(struct snd_kcontrol *kcontrol,
 			 struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_codec *codec = snd_soc_kcontrol_codec(kcontrol);
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
+	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
 
-	dev_info(codec->dev, "%s: codec %d\n", __func__, adc5140->adc_num);
+	dev_info(component->dev, "%s: codec %d\n", __func__, adc5140->adc_num);
 
 	if (ucontrol->value.integer.value[0])
-		adc5140_reset(codec);
+		adc5140_reset(component);
 	else
-		dev_info(codec->dev, "%s: 0 value won't reset ADCs\n",
+		dev_info(component->dev, "%s: 0 value won't reset ADCs\n",
 			__func__);
 
 	return 0;
@@ -377,8 +377,7 @@ static int adc5140_hw_params(struct snd_pcm_substream *substream,
 				 struct snd_soc_dai *codec_dai)
 {
 	struct snd_soc_component *component = codec_dai->component;
-	struct snd_soc_codec *codec = codec_dai->codec;
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
 	u8 wlen = 0, fs_rate = 0, fs_bclk_ratio = 0;
 	unsigned int width = params_width(params);
 	unsigned int channels = params_channels(params);
@@ -477,9 +476,8 @@ static int adc5140_hw_params(struct snd_pcm_substream *substream,
 static int adc5140_set_dai_fmt(struct snd_soc_dai *codec_dai,
 				   unsigned int fmt)
 {
-	struct snd_soc_codec *codec = codec_dai->codec;
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
 	struct snd_soc_component *component = codec_dai->component;
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
 	u8 iface_reg1 = 0;
 	u8 iface_reg2 = 0;
 
@@ -592,20 +590,20 @@ static int adc5140_set_dai_sysclk(struct snd_soc_dai *codec_dai,
 static int adc5140_dai_prepare(struct snd_pcm_substream *substream,
 			struct snd_soc_dai *codec_dai)
 {
-	struct snd_soc_codec *codec = codec_dai->codec;
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
+	struct snd_soc_component *component = codec_dai->component;
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
 
-	dev_info(codec->dev, "%s: codec %d\n", __func__,
+	dev_info(component->dev, "%s: codec %d\n", __func__,
 		adc5140->adc_num);
 
 	/* Enable Channels Inputs*/
-	snd_soc_write(codec, ADC5140_IN_CH_EN,
+	snd_soc_component_write(component, ADC5140_IN_CH_EN,
 				ADC5140_CH_INPUT_EN);
 	/* Enable Channels Slot Output */
-	snd_soc_write(codec, ADC5140_ASI_OUT_CH_EN,
+	snd_soc_component_write(component, ADC5140_ASI_OUT_CH_EN,
 				ADC5140_CH_OUTPUT_EN);
 	/* Power On */
-	snd_soc_update_bits(codec, ADC5140_PWR_CFG,
+	snd_soc_component_update_bits(component, ADC5140_PWR_CFG,
 		(ADC5140_PWR_MASK_ADC|ADC5140_PWR_MASK_PLL), ADC5140_PWR_UP);
 
 	return 0;
@@ -614,18 +612,18 @@ static int adc5140_dai_prepare(struct snd_pcm_substream *substream,
 static int adc5140_hw_free(struct snd_pcm_substream *substream,
 			struct snd_soc_dai *codec_dai)
 {
-	struct snd_soc_codec *codec = codec_dai->codec;
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
+	struct snd_soc_component *component = codec_dai->component;
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
 	int value;
 
-	dev_info(codec->dev, "%s:+ codec %d\n", __func__,
+	dev_info(component->dev, "%s:+ codec %d\n", __func__,
 		adc5140->adc_num);
 
-	value = snd_soc_read(codec, ADC5140_DEV_STS0);
+	value = snd_soc_component_read32(component, ADC5140_DEV_STS0);
 	if (value != -1 && value & ADC5140_PWR_ON)
 		adc5140_power_down(codec_dai);
 
-	dev_info(codec->dev, "%s:- codec %d value %x\n", __func__,
+	dev_info(component->dev, "%s:- codec %d value %x\n", __func__,
 		adc5140->adc_num, value);
 
 	return 0;
@@ -633,24 +631,24 @@ static int adc5140_hw_free(struct snd_pcm_substream *substream,
 
 void adc5140_power_down(struct snd_soc_dai *codec_dai)
 {
-	struct snd_soc_codec *codec = codec_dai->codec;
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
+	struct snd_soc_component *component = codec_dai->component;
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
 
-	dev_info(codec->dev, "%s: codec %d\n", __func__,
+	dev_info(component->dev, "%s: codec %d\n", __func__,
 		adc5140->adc_num);
 #if SHUTDOWN_ENABLED
-	snd_soc_write(codec, ADC5140_IN_CH_EN, 0);
+	snd_soc_component_write(component, ADC5140_IN_CH_EN, 0);
 	/* 20ms recommended by TI */
 	mdelay(20);
-	snd_soc_write(codec, ADC5140_ASI_OUT_CH_EN, 0);
-	snd_soc_update_bits(codec, ADC5140_PWR_CFG,
+	snd_soc_component_write(component, ADC5140_ASI_OUT_CH_EN, 0);
+	snd_soc_component_update_bits(component, ADC5140_PWR_CFG,
 		(ADC5140_PWR_MASK_ADC|ADC5140_PWR_MASK_PLL), ADC5140_PWR_DOWN);
 
 	/* Sleep and wake up is needed to fix weakness in shutdown of ADC5140 */
-	snd_soc_write(codec, ADC5140_SLEEP_CFG, ADC5140_SLEEP_MODE);
+	snd_soc_component_write(component, ADC5140_SLEEP_CFG, ADC5140_SLEEP_MODE);
 	/* 1ms recommended by TI */
 	mdelay(1);
-	snd_soc_write(codec, ADC5140_SLEEP_CFG, ADC5140_WAKE_UP);
+	snd_soc_component_write(component, ADC5140_SLEEP_CFG, ADC5140_WAKE_UP);
 	/* 10ms recommended by TI */
 	mdelay(10);
 #endif
@@ -664,19 +662,19 @@ static const struct snd_soc_dai_ops adc5140_dai_ops = {
 	.hw_free	= adc5140_hw_free,
 };
 
-static int adc5140_codec_probe(struct snd_soc_codec *codec)
+static int adc5140_codec_probe(struct snd_soc_component *component)
 {
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
-	struct snd_soc_dapm_context *dapm = snd_soc_codec_get_dapm(codec);
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
+	struct snd_soc_dapm_context *dapm = snd_soc_component_get_dapm(component);
 	int ret;
 
 	dev_info(adc5140->dev, "%s:+ codec %d\n", __func__, adc5140->adc_num);
 
 	if (adc5140->adc_num == 0)
-		ret = snd_soc_add_codec_controls(codec, adc5140_snd_controls_a,
+		ret = snd_soc_add_component_controls(component, adc5140_snd_controls_a,
 				ARRAY_SIZE(adc5140_snd_controls_a));
 	else
-		ret = snd_soc_add_codec_controls(codec, adc5140_snd_controls_b,
+		ret = snd_soc_add_component_controls(component, adc5140_snd_controls_b,
 				ARRAY_SIZE(adc5140_snd_controls_b));
 
 	if (ret < 0) {
@@ -713,15 +711,14 @@ static int adc5140_codec_probe(struct snd_soc_codec *codec)
 	return 0;
 }
 
-static int adc5140_codec_remove(struct snd_soc_codec *codec)
+static void adc5140_codec_remove(struct snd_soc_component *component)
 {
-	dev_info(codec->dev, "%s:\n", __func__);
-	return 0;
+	dev_info(component->dev, "%s:\n", __func__);
 }
 
-static int adc5140_codec_suspend(struct snd_soc_codec *codec)
+static int adc5140_codec_suspend(struct snd_soc_component *component)
 {
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
 	int ret = 0;
 
 	regcache_cache_only(adc5140->regmap, true);
@@ -730,21 +727,21 @@ static int adc5140_codec_suspend(struct snd_soc_codec *codec)
 	if (!IS_ERR(adc5140->reset_adc_regulator)) {
 		ret = regulator_disable(adc5140->reset_adc_regulator);
 		if (ret)
-			dev_err(codec->dev, "%s failed to disable audio regulator(%d)",
+			dev_err(component->dev, "%s failed to disable audio regulator(%d)",
 				__func__, ret);
 	}
 	return ret;
 };
 
-static int adc5140_codec_resume(struct snd_soc_codec *codec)
+static int adc5140_codec_resume(struct snd_soc_component *component)
 {
-	struct adc5140_priv *adc5140 = snd_soc_codec_get_drvdata(codec);
+	struct adc5140_priv *adc5140 = snd_soc_component_get_drvdata(component);
 	int ret = 0;
 
 	if (!IS_ERR(adc5140->reset_adc_regulator)) {
 		ret = regulator_enable(adc5140->reset_adc_regulator);
 		if (ret) {
-			dev_err(codec->dev, "%s failed to enable audio regulator(%d)\n",
+			dev_err(component->dev, "%s failed to enable audio regulator(%d)\n",
 				__func__, ret);
 			return ret;
 		}
@@ -754,17 +751,21 @@ static int adc5140_codec_resume(struct snd_soc_codec *codec)
 
 	ret = regcache_sync(adc5140->regmap);
 	if (ret)
-		dev_err(codec->dev, "%s failed to sync registers(%d)\n",
+		dev_err(component->dev, "%s failed to sync registers(%d)\n",
 			__func__, ret);
 
 	return ret;
 };
 
-static struct snd_soc_codec_driver soc_codec_driver_adc5140 = {
+static const struct snd_soc_component_driver soc_codec_driver_adc5140 = {
 	.probe			= adc5140_codec_probe,
 	.remove			= adc5140_codec_remove,
 	.suspend		= adc5140_codec_suspend,
 	.resume			= adc5140_codec_resume,
+	.idle_bias_on		= 1,
+	.use_pmdown_time	= 1,
+	.endianness		= 1,
+	.non_legacy_dai_naming	= 1,
 };
 
 static struct snd_soc_dai_driver adc5140_dai_driver_a[] = {
@@ -819,7 +820,7 @@ static int adc5140_parse_node(struct adc5140_priv *adc5140)
 		 * low to high, if we have active i2c transactions,chip will
 		 * hang. So we block all i2c transactions during reset
 		 */
-		i2c_lock_adapter(client->adapter);
+		i2c_lock_bus(client->adapter, I2C_LOCK_ROOT_ADAPTER);
 		/*
 		 * Need to set dt regulator "startup-delay-us" property for
 		 * adding correct reset delay value
@@ -828,7 +829,7 @@ static int adc5140_parse_node(struct adc5140_priv *adc5140)
 		if (ret) {
 			dev_err(adc5140->dev,
 				"failed to regulator_enable(%d)\n", ret);
-			i2c_unlock_adapter(client->adapter);
+			i2c_unlock_bus(client->adapter, I2C_LOCK_ROOT_ADAPTER);
 			return ret;
 		}
 		/*
@@ -836,7 +837,7 @@ static int adc5140_parse_node(struct adc5140_priv *adc5140)
 		 * before unblocking i2c transactions
 		 */
 		usleep_range(1000, 1100);
-		i2c_unlock_adapter(client->adapter);
+		i2c_unlock_bus(client->adapter, I2C_LOCK_ROOT_ADAPTER);
 		/*
 		 * After releasing reset pin, adc5140 required 10ms delay (value
 		 * suggested by audio team) before any i2c operations
@@ -885,11 +886,11 @@ static int adc5140_i2c_probe(struct i2c_client *i2c,
 	adc5140_parse_node(adc5140_data);
 
 	if (adc5140_data->adc_num == 0)
-		ret = snd_soc_register_codec(&i2c->dev,
+		ret = snd_soc_register_component(&i2c->dev,
 					&soc_codec_driver_adc5140,
 					adc5140_dai_driver_a, 1);
 	else
-		ret = snd_soc_register_codec(&i2c->dev,
+		ret = snd_soc_register_component(&i2c->dev,
 					&soc_codec_driver_adc5140,
 					adc5140_dai_driver_b, 1);
 
