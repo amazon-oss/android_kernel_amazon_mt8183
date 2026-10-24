@@ -291,45 +291,45 @@ const struct regmap_config tas5805m_regmap = {
 	.volatile_reg = tas5805m_reg_is_volatile
 };
 
-void tas5805m_process_fault(struct snd_soc_codec *codec)
+void tas5805m_process_fault(struct snd_soc_component *component)
 {
 	unsigned int chan_fault_reg, pvdd_fault_reg, oc_fault_reg;
-	if (codec == NULL) {
+	if (component == NULL) {
 		pr_err("%s: Can't process fault\n", __func__);
 		return;
 	}
 
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
-	snd_soc_write(codec, TAS5805M_REG_7F, TAS5805M_BOOK_00);
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
-	chan_fault_reg = snd_soc_read(codec, TAS5805M_REG_70) & 0xf;
-	pvdd_fault_reg = snd_soc_read(codec, TAS5805M_REG_71) & 0x3;
-	oc_fault_reg = snd_soc_read(codec, TAS5805M_REG_72) & 0x1;
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
+	snd_soc_component_write(component, TAS5805M_REG_7F, TAS5805M_BOOK_00);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
+	chan_fault_reg = snd_soc_component_read32(component, TAS5805M_REG_70) & 0xf;
+	pvdd_fault_reg = snd_soc_component_read32(component, TAS5805M_REG_71) & 0x3;
+	oc_fault_reg = snd_soc_component_read32(component, TAS5805M_REG_72) & 0x1;
 	if (chan_fault_reg || pvdd_fault_reg || oc_fault_reg) {
 		pr_warn("%s: CHAN_FAULT (0x70) %x", __func__, chan_fault_reg);
 		pr_warn("%s: GLOBAL_FAULT1 (0x71) %x", __func__, pvdd_fault_reg);
 		pr_warn("%s: GLOBAL_FAULT2 (0x72) %x", __func__, oc_fault_reg);
 		usleep_range(10000, 10200);
-		snd_soc_write(codec, TAS5805M_REG_78, TAS5805M_CLEAR_FAULT);
+		snd_soc_component_write(component, TAS5805M_REG_78, TAS5805M_CLEAR_FAULT);
 		pr_warn("%s: Processed Tweeter AMP fault\n", __func__);
 	}
 }
 EXPORT_SYMBOL(tas5805m_process_fault);
 
-static int tas5805m_get_die_revision(struct snd_soc_codec *codec)
+static int tas5805m_get_die_revision(struct snd_soc_component *component)
 {
 	unsigned int die_rev;
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
-	snd_soc_write(codec, TAS5805M_REG_7F, TAS5805M_BOOK_00);
-	snd_soc_write(codec, TAS5805M_REG_7D, TAS5805M_PAGE_11);
-	snd_soc_write(codec, TAS5805M_REG_7E, TAS5805M_PAGE_FF);
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_02);
-	die_rev = snd_soc_read(codec, TAS5805M_REG_08) & 0x3;
-	snd_soc_write(codec, TAS5805M_REG_7E, TAS5805M_REG_00);
-	snd_soc_write(codec, TAS5805M_REG_7D, TAS5805M_REG_00);
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
-	snd_soc_write(codec, TAS5805M_REG_7F, TAS5805M_BOOK_00);
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
+	snd_soc_component_write(component, TAS5805M_REG_7F, TAS5805M_BOOK_00);
+	snd_soc_component_write(component, TAS5805M_REG_7D, TAS5805M_PAGE_11);
+	snd_soc_component_write(component, TAS5805M_REG_7E, TAS5805M_PAGE_FF);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_02);
+	die_rev = snd_soc_component_read32(component, TAS5805M_REG_08) & 0x3;
+	snd_soc_component_write(component, TAS5805M_REG_7E, TAS5805M_REG_00);
+	snd_soc_component_write(component, TAS5805M_REG_7D, TAS5805M_REG_00);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
+	snd_soc_component_write(component, TAS5805M_REG_7F, TAS5805M_BOOK_00);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
 	pr_warn("%s(): 5805m die %x detected\n", __func__, die_rev);
 	return die_rev;
 }
@@ -349,8 +349,8 @@ static int tas5805m_vol_info(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_
 
 static int tas5805m_vol_locked_get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_codec *codec = snd_soc_kcontrol_codec(kcontrol);
-	struct tas5805m_priv *tas5805m = snd_soc_codec_get_drvdata(codec);
+	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct tas5805m_priv *tas5805m = snd_soc_component_get_drvdata(component);
 
 	mutex_lock(&tas5805m->lock);
 	ucontrol->value.integer.value[0] = tas5805m->vol;
@@ -361,8 +361,8 @@ static int tas5805m_vol_locked_get(struct snd_kcontrol *kcontrol, struct snd_ctl
 
 static int tas5805m_lpm_mode_locked_get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_codec *codec = snd_soc_kcontrol_codec(kcontrol);
-	struct tas5805m_priv *tas5805m = snd_soc_codec_get_drvdata(codec);
+	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct tas5805m_priv *tas5805m = snd_soc_component_get_drvdata(component);
 
 	mutex_lock(&tas5805m->lock);
 	ucontrol->value.integer.value[0] = tas5805m->enable_lpm_mode;
@@ -386,7 +386,7 @@ static inline int get_volume_index(int vol)
 	return index;
 }
 
-static void tas5805m_set_volume(struct snd_soc_codec *codec, int vol)
+static void tas5805m_set_volume(struct snd_soc_component *component, int vol)
 {
 	unsigned int index;
 	uint32_t volume_hex;
@@ -404,32 +404,32 @@ static void tas5805m_set_volume(struct snd_soc_codec *codec, int vol)
 	byte1 = ((volume_hex >> 0)	& 0xFF);
 
 	//w 58 00 00
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
 	//w 58 7f 8c
-	snd_soc_write(codec, TAS5805M_REG_7F, TAS5805M_BOOK_8C);
+	snd_soc_component_write(component, TAS5805M_REG_7F, TAS5805M_BOOK_8C);
 	//w 58 00 2a
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_2A);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_2A);
 	//w 58 24 xx xx xx xx
-	snd_soc_write(codec, TAS5805M_REG_24, byte4);
-	snd_soc_write(codec, TAS5805M_REG_25, byte3);
-	snd_soc_write(codec, TAS5805M_REG_26, byte2);
-	snd_soc_write(codec, TAS5805M_REG_27, byte1);
+	snd_soc_component_write(component, TAS5805M_REG_24, byte4);
+	snd_soc_component_write(component, TAS5805M_REG_25, byte3);
+	snd_soc_component_write(component, TAS5805M_REG_26, byte2);
+	snd_soc_component_write(component, TAS5805M_REG_27, byte1);
 	//w 58 28 xx xx xx xx
-	snd_soc_write(codec, TAS5805M_REG_28, byte4);
-	snd_soc_write(codec, TAS5805M_REG_29, byte3);
-	snd_soc_write(codec, TAS5805M_REG_2A, byte2);
-	snd_soc_write(codec, TAS5805M_REG_2B, byte1);
+	snd_soc_component_write(component, TAS5805M_REG_28, byte4);
+	snd_soc_component_write(component, TAS5805M_REG_29, byte3);
+	snd_soc_component_write(component, TAS5805M_REG_2A, byte2);
+	snd_soc_component_write(component, TAS5805M_REG_2B, byte1);
 }
 
 static int tas5805m_vol_locked_put(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_codec *codec = snd_soc_kcontrol_codec(kcontrol);
-	struct tas5805m_priv *tas5805m = snd_soc_codec_get_drvdata(codec);
+	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct tas5805m_priv *tas5805m = snd_soc_component_get_drvdata(component);
 
 	mutex_lock(&tas5805m->lock);
 
 	tas5805m->vol = ucontrol->value.integer.value[0];
-	tas5805m_set_volume(codec, tas5805m->vol);
+	tas5805m_set_volume(component, tas5805m->vol);
 
 	mutex_unlock(&tas5805m->lock);
 
@@ -438,8 +438,8 @@ static int tas5805m_vol_locked_put(struct snd_kcontrol *kcontrol, struct snd_ctl
 
 static int tas5805m_lpm_mode_locked_put(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_codec *codec = snd_soc_kcontrol_codec(kcontrol);
-	struct tas5805m_priv *tas5805m = snd_soc_codec_get_drvdata(codec);
+	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct tas5805m_priv *tas5805m = snd_soc_component_get_drvdata(component);
 	int enable_lpm_mode = ucontrol->value.integer.value[0];
 
 	mutex_lock(&tas5805m->lock);
@@ -468,7 +468,7 @@ static const struct snd_kcontrol_new tas5805m_controls [] =
 		tas5805m_lpm_mode_locked_get, tas5805m_lpm_mode_locked_put),
 };
 
-static int tas5805m_apply_seq(struct snd_soc_codec *codec,
+static int tas5805m_apply_seq(struct snd_soc_component *component,
 				const struct reg_sequence *tas5805m_seq,
 				size_t size_seq)
 {
@@ -476,10 +476,10 @@ static int tas5805m_apply_seq(struct snd_soc_codec *codec,
 	bool apply_hiz_delay = true;
 
 	for (i = 0; i < size_seq; i++) {
-		ret = snd_soc_write(codec, tas5805m_seq[i].reg,
+		ret = snd_soc_component_write(component, tas5805m_seq[i].reg,
 						tas5805m_seq[i].def);
 		if (ret < 0) {
-			dev_err(codec->dev, "i2c write failed reg: 0x%x val: 0x%x\n",
+			dev_err(component->dev, "i2c write failed reg: 0x%x val: 0x%x\n",
 				tas5805m_seq[i].reg, tas5805m_seq[i].def);
 			return ret;
 		}
@@ -489,7 +489,7 @@ static int tas5805m_apply_seq(struct snd_soc_codec *codec,
 			(tas5805m_seq[i].reg == TAS5805M_REG_03 &&
 			(tas5805m_seq[i].def & TAS5805M_STATE_MASK))) {
 			usleep_range(5000, 5200);
-			dev_info(codec->dev, "Delay after HiZ reg: 0x%x val: 0x%x\n",
+			dev_info(component->dev, "Delay after HiZ reg: 0x%x val: 0x%x\n",
 				tas5805m_seq[i].reg, tas5805m_seq[i].def);
 			apply_hiz_delay = false;
 		}
@@ -497,7 +497,7 @@ static int tas5805m_apply_seq(struct snd_soc_codec *codec,
 		// configurable delay based on the register value
 		if (tas5805m_seq[i].reg == CFG_META_DELAY) {
 			msleep(tas5805m_seq[i].def);
-			dev_info(codec->dev, "Delay for %dms during register programming\n",
+			dev_info(component->dev, "Delay for %dms during register programming\n",
 				tas5805m_seq[i].def);
 		}
 
@@ -505,10 +505,10 @@ static int tas5805m_apply_seq(struct snd_soc_codec *codec,
 	return 0;
 }
 
-static int tas5805m_snd_probe(struct snd_soc_codec *codec)
+static int tas5805m_snd_probe(struct snd_soc_component *component)
 {
 	int ret;
-	struct tas5805m_priv *tas5805m = snd_soc_codec_get_drvdata(codec);
+	struct tas5805m_priv *tas5805m = snd_soc_component_get_drvdata(component);
 	const struct reg_sequence *tas5805m_seq1_regs, *tas5805m_seq2_regs;
 	int seq1_num_regs, seq2_num_regs;
 	tas5805m_seq1_regs = tas5805m_seq2_regs = NULL;
@@ -517,7 +517,7 @@ static int tas5805m_snd_probe(struct snd_soc_codec *codec)
 
 	msleep(100);
 
-	tas5805m->die_rev = tas5805m_get_die_revision(codec);
+	tas5805m->die_rev = tas5805m_get_die_revision(component);
 
 	switch (tas5805m->speaker_config) {
 		case PLATFORM_THEIA:
@@ -536,7 +536,7 @@ static int tas5805m_snd_probe(struct snd_soc_codec *codec)
 
 	pr_warn("%s(): LPM mode %s", __func__, tas5805m->enable_lpm_mode ? "Enabled": "Disabled");
 
-	ret = tas5805m_apply_seq(codec, tas5805m_seq1_regs, seq1_num_regs);
+	ret = tas5805m_apply_seq(component, tas5805m_seq1_regs, seq1_num_regs);
 
 	if (ret != 0)
 	{
@@ -546,7 +546,7 @@ static int tas5805m_snd_probe(struct snd_soc_codec *codec)
 
 	usleep_range(10000, 10200);
 
-	ret = tas5805m_apply_seq(codec, tas5805m_seq2_regs, seq2_num_regs);
+	ret = tas5805m_apply_seq(component, tas5805m_seq2_regs, seq2_num_regs);
 
 	if (ret != 0)
 	{
@@ -555,21 +555,25 @@ static int tas5805m_snd_probe(struct snd_soc_codec *codec)
 	}
 	mtk_I2S0dl1_clock_off();
 
-	ret = snd_soc_add_codec_controls(codec, tas5805m_controls, ARRAY_SIZE(tas5805m_controls));
+	ret = snd_soc_add_component_controls(component, tas5805m_controls, ARRAY_SIZE(tas5805m_controls));
 
 	return ret;
 }
 
-static struct snd_soc_codec_driver soc_codec_tas5805m = {
+static const struct snd_soc_component_driver soc_codec_tas5805m = {
 	.probe = tas5805m_snd_probe,
+	.idle_bias_on = 1,
+	.use_pmdown_time = 1,
+	.endianness = 1,
+	.non_legacy_dai_naming = 1,
 };
 
 static int tas5805m_mute(struct snd_soc_dai *dai, int mute)
 {
 	u8 reg03_value = 0;
 	u8 reg35_value = 0;
-	struct snd_soc_codec *codec = dai->codec;
-	struct tas5805m_priv *tas5805m = snd_soc_codec_get_drvdata(codec);
+	struct snd_soc_component *component = dai->component;
+	struct tas5805m_priv *tas5805m = snd_soc_component_get_drvdata(component);
 
 	pr_warn("%s(): 5805m triggered %s mode\n", __func__, mute? "mute": "unmute");
 
@@ -586,22 +590,22 @@ static int tas5805m_mute(struct snd_soc_dai *dai, int mute)
 		reg35_value = tas5805m->swap_lr ? 0x22 : 0x11;
 	}
 
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
-	snd_soc_write(codec, TAS5805M_REG_7F, TAS5805M_BOOK_00);
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
-	snd_soc_write(codec, TAS5805M_REG_03, reg03_value);
-	snd_soc_write(codec, TAS5805M_REG_35, reg35_value);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
+	snd_soc_component_write(component, TAS5805M_REG_7F, TAS5805M_BOOK_00);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
+	snd_soc_component_write(component, TAS5805M_REG_03, reg03_value);
+	snd_soc_component_write(component, TAS5805M_REG_35, reg35_value);
 
 	return 0;
 }
 
-static void tas5805m_configure_deepsleep_mode(struct snd_soc_codec *codec, int sleep)
+static void tas5805m_configure_deepsleep_mode(struct snd_soc_component *component, int sleep)
 {
-	struct tas5805m_priv *tas5805m = snd_soc_codec_get_drvdata(codec);
+	struct tas5805m_priv *tas5805m = snd_soc_component_get_drvdata(component);
 	int sleep_mode;
 
-	snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
-	snd_soc_write(codec, TAS5805M_REG_7F, TAS5805M_BOOK_00);
+	snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
+	snd_soc_component_write(component, TAS5805M_REG_7F, TAS5805M_BOOK_00);
 
 	mutex_lock(&tas5805m->lock);
 	sleep_mode = tas5805m->use_sleep_mode_for_lpm;
@@ -611,12 +615,12 @@ static void tas5805m_configure_deepsleep_mode(struct snd_soc_codec *codec, int s
 
 	if (!sleep)
 	{
-		snd_soc_write(codec, TAS5805M_REG_02, TAS5805M_DEVICE_BD_MOD_MODE);
-		snd_soc_write(codec, TAS5805M_REG_03, TAS5805M_DEVICE_HIZ_MODE);
+		snd_soc_component_write(component, TAS5805M_REG_02, TAS5805M_DEVICE_BD_MOD_MODE);
+		snd_soc_component_write(component, TAS5805M_REG_03, TAS5805M_DEVICE_HIZ_MODE);
 		usleep_range(2000, 2200);
-		snd_soc_write(codec, TAS5805M_REG_02, TAS5805M_DEVICE_HYBRID_MOD_MODE);
+		snd_soc_component_write(component, TAS5805M_REG_02, TAS5805M_DEVICE_HYBRID_MOD_MODE);
 		usleep_range(15000, 15200);
-		snd_soc_write(codec, TAS5805M_REG_03, TAS5805M_DEVICE_PLAY_MODE);
+		snd_soc_component_write(component, TAS5805M_REG_03, TAS5805M_DEVICE_PLAY_MODE);
 	}
 	else
 	{
@@ -626,20 +630,20 @@ static void tas5805m_configure_deepsleep_mode(struct snd_soc_codec *codec, int s
 		 */
 		usleep_range(TAS5805M_BCLK_OFF_SLEEP_USEC_MIN,
 					TAS5805M_BCLK_OFF_SLEEP_USEC_MAX);
-		snd_soc_write(codec, TAS5805M_REG_03, TAS5805M_DEVICE_HIZ_MODE);
-		snd_soc_write(codec, TAS5805M_REG_03, sleep_mode);
+		snd_soc_component_write(component, TAS5805M_REG_03, TAS5805M_DEVICE_HIZ_MODE);
+		snd_soc_component_write(component, TAS5805M_REG_03, sleep_mode);
 		/* clear clk fault intr from bclk off */
-		snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
-		snd_soc_write(codec, TAS5805M_REG_7F, TAS5805M_BOOK_00);
-		snd_soc_write(codec, TAS5805M_REG_00, TAS5805M_PAGE_00);
-		snd_soc_write(codec, TAS5805M_REG_78, TAS5805M_CLEAR_FAULT);
+		snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
+		snd_soc_component_write(component, TAS5805M_REG_7F, TAS5805M_BOOK_00);
+		snd_soc_component_write(component, TAS5805M_REG_00, TAS5805M_PAGE_00);
+		snd_soc_component_write(component, TAS5805M_REG_78, TAS5805M_CLEAR_FAULT);
 	}
 }
 
-static int get_lpm_mode_status_locked(struct snd_soc_codec *codec)
+static int get_lpm_mode_status_locked(struct snd_soc_component *component)
 {
 	int enable_lpm_mode = 0; /* By default disable lpm mode */
-	struct tas5805m_priv *tas5805m = snd_soc_codec_get_drvdata(codec);
+	struct tas5805m_priv *tas5805m = snd_soc_component_get_drvdata(component);
 	mutex_lock(&tas5805m->lock);
 	enable_lpm_mode = tas5805m->enable_lpm_mode;
 	mutex_unlock(&tas5805m->lock);
@@ -651,9 +655,9 @@ static int tas5805m_hw_params(struct snd_pcm_substream *substream,
 				 struct snd_soc_dai *dai)
 {
 	int ret = 0;
-	struct snd_soc_codec *codec = dai->codec;
-	if(get_lpm_mode_status_locked(codec))
-		tas5805m_configure_deepsleep_mode(codec, false);
+	struct snd_soc_component *component = dai->component;
+	if(get_lpm_mode_status_locked(component))
+		tas5805m_configure_deepsleep_mode(component, false);
 	tas5805m_mute(dai, false);
 
 	return ret;
@@ -664,11 +668,11 @@ static int tas5805m_hw_free(struct snd_pcm_substream *substream,
 				 struct snd_soc_dai *dai)
 {
 	int ret = 0;
-	struct snd_soc_codec *codec = dai->codec;
+	struct snd_soc_component *component = dai->component;
 
 	tas5805m_mute(dai, true);
-	if(get_lpm_mode_status_locked(codec))
-		tas5805m_configure_deepsleep_mode(codec, true);
+	if(get_lpm_mode_status_locked(component))
+		tas5805m_configure_deepsleep_mode(component, true);
 
 	return ret;
 }
@@ -753,7 +757,7 @@ static int tas5805m_probe(struct device *dev, struct regmap *regmap)
 	tas5805m->dev = dev;
 	mutex_init(&tas5805m->lock);
 
-	ret = snd_soc_register_codec(dev,
+	ret = snd_soc_register_component(dev,
 								&soc_codec_tas5805m,
 								&tas5805m_dai,
 								 1);
@@ -822,7 +826,7 @@ static int tas5805m_i2c_probe(struct i2c_client *i2c, const struct i2c_device_id
 
 static int tas5805m_remove(struct device *dev)
 {
-	snd_soc_unregister_codec(dev);
+	snd_soc_unregister_component(dev);
 
 	return 0;
 }
