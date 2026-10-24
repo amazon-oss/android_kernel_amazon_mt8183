@@ -2276,12 +2276,14 @@ static void set_lr_trim_code(void)
 
 			/* Check floor & ceiling to avoid rounding error */
 			if (hpl_base > 0) {
-				trimcodel_floor = (abs(hpl_base)*3) /
+				trimcodel_floor = (hpl_base == hpl_min) ? 0x0 :
+						  (abs(hpl_base)*3) /
 						  (abs(hpl_base-hpl_min));
 				trimcodel_ceiling = trimcodel_floor + 1;
 			}
 			if (hpr_base > 0) {
-				trimcoder_floor = (abs(hpr_base)*3) /
+				trimcoder_floor = (hpr_base == hpr_min) ? 0x0 :
+						  (abs(hpr_base)*3) /
 						  (abs(hpr_base-hpr_min));
 				trimcoder_ceiling = trimcoder_floor + 1;
 			}
@@ -2315,12 +2317,14 @@ static void set_lr_trim_code(void)
 			mdelay(10);
 			/* Check floor & ceiling to avoid rounding error */
 			if (hpl_base < 0) {
-				trimcodel_floor = (abs(hpl_base)*3) /
+				trimcodel_floor = (hpl_base == hpl_min) ? 0x0 :
+						  (abs(hpl_base)*3) /
 						  (abs(hpl_base-hpl_min)) + 8;
 				trimcodel_ceiling = trimcodel_floor + 1;
 			}
 			if (hpr_base < 0) {
-				trimcoder_floor = (abs(hpr_base)*3) /
+				trimcoder_floor = (hpr_base == hpr_min) ? 0x0 :
+						  (abs(hpr_base)*3) /
 						  (abs(hpr_base-hpr_min)) + 8;
 				trimcoder_ceiling = trimcoder_floor + 1;
 			}
@@ -2748,7 +2752,7 @@ static void set_lr_trim_code_spk(int channel)
 		mdelay(10);
 
 		/* Check floor and ceiling value to avoid rounding error */
-		trimcode_floor = (abs(hpl_base)*3)/abs(hpl_base-hpl_min);
+		trimcode_floor = (hpl_base == hpl_min) ? 0x0 : (abs(hpl_base)*3)/abs(hpl_base-hpl_min);
 		trimcode_ceiling = trimcode_floor + 1;
 		pr_debug("%s(), step1 > 0, get trim level trimcode_floor = %d, trimcode_ceiling = %d\n",
 			__func__, trimcode_floor, trimcode_ceiling);
@@ -2761,7 +2765,7 @@ static void set_lr_trim_code_spk(int channel)
 		mdelay(10);
 
 		/* Check floor and ceiling value to avoid rounding error */
-		trimcode_floor = (abs(hpl_base)*3)/abs(hpl_base-hpl_min) + 8;
+		trimcode_floor = (hpl_base == hpl_min) ? 0x0 : (abs(hpl_base)*3)/abs(hpl_base-hpl_min) + 8;
 		trimcode_ceiling = trimcode_floor + 1;
 		pr_debug("%s(), step1 < 0, get trim level trimcode_floor = %d, trimcode_ceiling = %d\n",
 			 __func__, trimcode_floor, trimcode_ceiling);
