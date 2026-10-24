@@ -81,6 +81,8 @@ static DEFINE_SPINLOCK(auddrv_Clk_lock);
 static DEFINE_MUTEX(auddrv_pmic_mutex);
 static DEFINE_MUTEX(audEMI_Clk_mutex);
 static DEFINE_MUTEX(auddrv_clk_mutex);
+extern int mt_soc_i2s1_clk_always_on(void);
+extern int mt_soc_i2s2_clk_always_on(void);
 
 /* audio_apll_divider_group may vary by chip!!! */
 enum audio_apll_divider_group {
@@ -551,55 +553,57 @@ void AudDrv_Clk_Off(void)
 	size_t i;
 
 	pr_debug("+!! %s(), Aud_AFE_Clk_cntr:%d\n", __func__, Aud_AFE_Clk_cntr);
-	mutex_lock(&auddrv_clk_mutex);
+	if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on())){
+		mutex_lock(&auddrv_clk_mutex);
 
-	Aud_AFE_Clk_cntr--;
-	if (Aud_AFE_Clk_cntr == 0) {
-		/* Disable AFE clock */
+		Aud_AFE_Clk_cntr--;
+		if (Aud_AFE_Clk_cntr == 0) {
+			/* Disable AFE clock */
 
-		if (aud_clks[CLOCK_MTKAIF_26M_CLK].clk_prepare)
-			clk_disable(aud_clks[CLOCK_MTKAIF_26M_CLK].clock);
+			if (aud_clks[CLOCK_MTKAIF_26M_CLK].clk_prepare)
+				clk_disable(aud_clks[CLOCK_MTKAIF_26M_CLK].clock);
 
-		/* Make sure all IRQ status is cleared */
-		Afe_Set_Reg(AFE_IRQ_MCU_CLR, 0xffff, 0xffff);
-		Afe_Set_Reg(AFE_IRQ_MCU_CLR, 0xffff, 0xffff);
+			/* Make sure all IRQ status is cleared */
+			Afe_Set_Reg(AFE_IRQ_MCU_CLR, 0xffff, 0xffff);
+			Afe_Set_Reg(AFE_IRQ_MCU_CLR, 0xffff, 0xffff);
 
-		if (aud_clks[CLOCK_AFE].clk_prepare)
-			clk_disable(aud_clks[CLOCK_AFE].clock);
+			if (aud_clks[CLOCK_AFE].clk_prepare)
+				clk_disable(aud_clks[CLOCK_AFE].clock);
 
-		if (aud_clks[CLOCK_DAC].clk_prepare)
-			clk_disable(aud_clks[CLOCK_DAC].clock);
+			if (aud_clks[CLOCK_DAC].clk_prepare)
+				clk_disable(aud_clks[CLOCK_DAC].clock);
 
-		if (aud_clks[CLOCK_DAC_PREDIS].clk_prepare)
-			clk_disable(aud_clks[CLOCK_DAC_PREDIS].clock);
+			if (aud_clks[CLOCK_DAC_PREDIS].clk_prepare)
+				clk_disable(aud_clks[CLOCK_DAC_PREDIS].clock);
 
-		AudDrv_AUDINTBUS_Sel(0);
-		if (aud_clks[CLOCK_MUX_AUDIOINTBUS].clk_prepare)
-			clk_disable(aud_clks[CLOCK_MUX_AUDIOINTBUS].clock);
+			AudDrv_AUDINTBUS_Sel(0);
+			if (aud_clks[CLOCK_MUX_AUDIOINTBUS].clk_prepare)
+				clk_disable(aud_clks[CLOCK_MUX_AUDIOINTBUS].clock);
 
-		if (aud_clks[CLOCK_MUX_AUDIO].clk_prepare)
-			clk_disable(aud_clks[CLOCK_MUX_AUDIO].clock);
+			if (aud_clks[CLOCK_MUX_AUDIO].clk_prepare)
+				clk_disable(aud_clks[CLOCK_MUX_AUDIO].clock);
 
-		if (aud_clks[CLOCK_INFRA_SYS_AUDIO].clk_prepare)
-			clk_disable(aud_clks[CLOCK_INFRA_SYS_AUDIO].clock);
+			if (aud_clks[CLOCK_INFRA_SYS_AUDIO].clk_prepare)
+				clk_disable(aud_clks[CLOCK_INFRA_SYS_AUDIO].clock);
 
-		if (aud_clks[CLOCK_SCP_SYS_AUD].clk_status)
-			clk_disable_unprepare(
-			aud_clks[CLOCK_SCP_SYS_AUD].clock);
+			if (aud_clks[CLOCK_SCP_SYS_AUD].clk_status)
+				clk_disable_unprepare(
+				aud_clks[CLOCK_SCP_SYS_AUD].clock);
 
-		for (i = 0; i < ARRAY_SIZE(aud_clks); i++) {
-			if (aud_clks[i].clock && !IS_ERR(aud_clks[i].clock)
-				&& aud_clks[i].clk_prepare) {
-				clk_unprepare(aud_clks[i].clock);
-				aud_clks[i].clk_prepare = false;
+			for (i = 0; i < ARRAY_SIZE(aud_clks); i++) {
+				if (aud_clks[i].clock && !IS_ERR(aud_clks[i].clock)
+					&& aud_clks[i].clk_prepare) {
+					clk_unprepare(aud_clks[i].clock);
+					aud_clks[i].clk_prepare = false;
+				}
 			}
+		} else if (Aud_AFE_Clk_cntr < 0) {
+			pr_info("!! %s(), Aud_AFE_Clk_cntr<0 (%d)\n", __func__,
+				Aud_AFE_Clk_cntr);
+			Aud_AFE_Clk_cntr = 0;
 		}
-	} else if (Aud_AFE_Clk_cntr < 0) {
-		pr_info("!! %s(), Aud_AFE_Clk_cntr<0 (%d)\n", __func__,
-			Aud_AFE_Clk_cntr);
-		Aud_AFE_Clk_cntr = 0;
+		mutex_unlock(&auddrv_clk_mutex);
 	}
-	mutex_unlock(&auddrv_clk_mutex);
 	pr_debug("-!! %s(), Aud_AFE_Clk_cntr:%d\n", __func__,
 		Aud_AFE_Clk_cntr);
 }
@@ -1143,32 +1147,34 @@ void DisableALLbySampleRate(unsigned int SampleRate)
 	pr_debug("%s, APLL1Counter = %d, APLL2Counter = %d, SampleRate = %d\n",
 		 __func__, APLL1Counter, APLL2Counter, SampleRate);
 
-	switch (GetApllbySampleRate(SampleRate)) {
-	case Soc_Aud_APLL1:
-		APLL1Counter--;
-		if (APLL1Counter == 0) {
-			AudDrv_APLL1Tuner_Clk_Off();
-			EnableApll1(false);
-		} else if (APLL1Counter < 0) {
-			pr_info("%s(), APLL1Counter %d < 0\n",
-				__func__, APLL1Counter);
-			APLL1Counter = 0;
+	if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on())) {
+		switch (GetApllbySampleRate(SampleRate)) {
+		case Soc_Aud_APLL1:
+			APLL1Counter--;
+			if (APLL1Counter == 0) {
+				AudDrv_APLL1Tuner_Clk_Off();
+				EnableApll1(false);
+			} else if (APLL1Counter < 0) {
+				pr_info("%s(), APLL1Counter %d < 0\n",
+					__func__, APLL1Counter);
+				APLL1Counter = 0;
+			}
+			break;
+		case Soc_Aud_APLL2:
+			APLL2Counter--;
+			if (APLL2Counter == 0) {
+				AudDrv_APLL2Tuner_Clk_Off();
+				EnableApll2(false);
+			} else if (APLL2Counter < 0) {
+				pr_info("%s(), APLL2Counter %d < 0\n",
+					__func__, APLL2Counter);
+				APLL2Counter = 0;
+			}
+			break;
+		default:
+			pr_info("%s(), invalid SampleRate %d\n", __func__, SampleRate);
+			break;
 		}
-		break;
-	case Soc_Aud_APLL2:
-		APLL2Counter--;
-		if (APLL2Counter == 0) {
-			AudDrv_APLL2Tuner_Clk_Off();
-			EnableApll2(false);
-		} else if (APLL2Counter < 0) {
-			pr_info("%s(), APLL2Counter %d < 0\n",
-				__func__, APLL2Counter);
-			APLL2Counter = 0;
-		}
-		break;
-	default:
-		pr_info("%s(), invalid SampleRate %d\n", __func__, SampleRate);
-		break;
 	}
 }
 

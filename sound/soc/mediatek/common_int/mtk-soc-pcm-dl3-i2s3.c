@@ -296,7 +296,7 @@ static int mtk_pcm_I2S3dl3_close(struct snd_pcm_substream *substream)
 						substream->runtime->rate);
 				}
 
-				EnableI2SCLKDiv(Soc_Aud_I2S1_MCKDIV, false);
+				//EnableI2SCLKDiv(Soc_Aud_I2S1_MCKDIV, false);
 				EnableI2SCLKDiv(Soc_Aud_I2S3_MCKDIV, false);
 			}
 		}
@@ -373,11 +373,10 @@ static int mtk_pcm_I2S3dl3_prepare(struct snd_pcm_substream *substream)
 					EnableAPLLTunerbySampleRate(runtime->rate);
 				}
 
-				SetCLkMclk(Soc_Aud_I2S1,
-					runtime->rate); /* select I2S */
+				//SetCLkMclk(Soc_Aud_I2S1, runtime->rate); /* select I2S */
 				SetCLkMclk(Soc_Aud_I2S3, runtime->rate);
 
-				EnableI2SCLKDiv(Soc_Aud_I2S1_MCKDIV, true);
+				//EnableI2SCLKDiv(Soc_Aud_I2S1_MCKDIV, true);
 				EnableI2SCLKDiv(Soc_Aud_I2S3_MCKDIV, true);
 
 				u32AudioI2S |= Soc_Aud_LOW_JITTER_CLOCK

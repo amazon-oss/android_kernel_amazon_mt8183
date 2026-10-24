@@ -107,6 +107,15 @@ struct afe_block_t {
 	kal_uint32 uResetFlag;
 };
 
+struct clk_always_on_priv {
+	int i2s1_clk_always_on;
+	int i2s2_clk_always_on;
+	int i2s1_bit_width;
+	int i2s2_bit_width;
+	int i2s1_samplerate;
+	int i2s2_samplerate;
+};
+
 struct substream_list {
 	kal_uint32 u4MaxCopySize;
 

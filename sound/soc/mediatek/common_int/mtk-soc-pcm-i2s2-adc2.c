@@ -54,6 +54,8 @@ static struct afe_mem_control_t *I2S2_ADC2_Control_context;
 static struct snd_dma_buffer *Adc2_Capture_dma_buf;
 static unsigned int mPlaybackDramState;
 static struct device *mDev;
+extern int mt_soc_i2s1_clk_always_on(void);
+extern int mt_soc_i2s2_clk_always_on(void);
 
 /*
  *    function implementation
@@ -159,8 +161,10 @@ static void StartAudioI2S2ADC2Hardware(struct snd_pcm_substream *substream)
 
 	/* external adc here to open APLL */
 	if (!mtk_soc_always_hd) {
-		EnableALLbySampleRate(substream->runtime->rate);
-		EnableAPLLTunerbySampleRate(substream->runtime->rate);
+		if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on())) {
+			EnableALLbySampleRate(substream->runtime->rate);
+			EnableAPLLTunerbySampleRate(substream->runtime->rate);
+		}
 	}
 
 	SetSampleRate(Soc_Aud_Digital_Block_MEM_VUL_DATA2,
@@ -178,6 +182,8 @@ static int mtk_i2s2_adc2_alsa_stop(struct snd_pcm_substream *substream)
 {
 	pr_debug("mtk_i2s2_adc2_alsa_stop\n");
 	StopAudioI2S2adc2Hardware(substream);
+	if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on()))
+		EnableAfe(false);
 	RemoveMemifSubStream(Soc_Aud_Digital_Block_MEM_VUL_DATA2, substream);
 	return 0;
 }
@@ -261,7 +267,8 @@ static int mtk_i2s2_adc2_pcm_open(struct snd_pcm_substream *substream)
 		mtk_i2s2_adc2_pcm_close(substream);
 		return ret;
 	}
-	AudDrv_Clk_On();
+	if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on()))
+		AudDrv_Clk_On();
 	pr_debug("mtk_i2s2_adc2_pcm_open return\n");
 	return 0;
 }
@@ -277,6 +284,7 @@ static int mtk_i2s2_adc2_alsa_start(struct snd_pcm_substream *substream)
 	pr_debug("mtk_i2s2_adc2_alsa_start\n");
 	SetMemifSubStream(Soc_Aud_Digital_Block_MEM_VUL_DATA2, substream);
 	StartAudioI2S2ADC2Hardware(substream);
+	EnableAfe(true);
 	return 0;
 }
 

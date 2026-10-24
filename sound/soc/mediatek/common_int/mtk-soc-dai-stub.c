@@ -51,6 +51,8 @@
 #include "mtk-auddrv-kernel.h"
 #include "mtk-soc-pcm-platform.h"
 
+extern int mt_soc_i2s2_clk_always_on(void);
+
 /* Conventional and unconventional sample rate supported */
 static unsigned int audio_ap_supported_high_sample_rates[] = {
 	8000,  11025, 12000, 16000, 22050,  24000, 32000,
@@ -80,34 +82,36 @@ static bool i2s2_adc2_is_started;
 /* i2s2 adc2 data */
 static int mtk_dai_i2s2_adc2_start(struct snd_pcm_substream *substream)
 {
-	struct snd_pcm_runtime *runtime = substream->runtime;
-	struct audio_digital_i2s DigtalI2SIn;
+	/* always on clk for mck and blk of I2S1/I2S2 */
+	if (!mt_soc_i2s2_clk_always_on()) {
+		struct snd_pcm_runtime *runtime = substream->runtime;
+		struct audio_digital_i2s DigtalI2SIn;
 
-	if (!i2s2_adc2_is_started) {
-		pr_debug("%s(), rate = %d, format = %d, channel = %d\n",
-			__func__, runtime->rate, runtime->format,
-			runtime->channels);
+		if (!i2s2_adc2_is_started) {
+			pr_debug("%s(), rate = %d, format = %d, channel = %d\n",
+				__func__, runtime->rate, runtime->format,
+				runtime->channels);
 
-		i2s2_adc2_is_started = true;
+			i2s2_adc2_is_started = true;
 
-		if (!GetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN)) {
-			DigtalI2SIn.mLR_SWAP = Soc_Aud_LR_SWAP_NO_SWAP;
-			DigtalI2SIn.mBuffer_Update_word = 8;
-			DigtalI2SIn.mFpga_bit_test = 0;
-			DigtalI2SIn.mFpga_bit = 0;
-			DigtalI2SIn.mloopback = 0;
-			DigtalI2SIn.mINV_LRCK = Soc_Aud_INV_LRCK_NO_INVERSE;
-			DigtalI2SIn.mI2S_FMT = Soc_Aud_I2S_FORMAT_I2S;
-			DigtalI2SIn.mI2S_WLEN = Soc_Aud_I2S_WLEN_WLEN_32BITS;
-			DigtalI2SIn.mI2S_IN_PAD_SEL = true;
-			DigtalI2SIn.mI2S_SAMPLERATE = (runtime->rate);
-			DigtalI2SIn.mI2S_HDEN = Soc_Aud_LOW_JITTER_CLOCK;
+			if (!GetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN)) {
+				DigtalI2SIn.mLR_SWAP = Soc_Aud_LR_SWAP_NO_SWAP;
+				DigtalI2SIn.mBuffer_Update_word = 8;
+				DigtalI2SIn.mFpga_bit_test = 0;
+				DigtalI2SIn.mFpga_bit = 0;
+				DigtalI2SIn.mloopback = 0;
+				DigtalI2SIn.mINV_LRCK = Soc_Aud_INV_LRCK_NO_INVERSE;
+				DigtalI2SIn.mI2S_FMT = Soc_Aud_I2S_FORMAT_I2S;
+				DigtalI2SIn.mI2S_WLEN = Soc_Aud_I2S_WLEN_WLEN_32BITS;
+				DigtalI2SIn.mI2S_IN_PAD_SEL = true;
+				DigtalI2SIn.mI2S_SAMPLERATE = (runtime->rate);
+				DigtalI2SIn.mI2S_HDEN = Soc_Aud_LOW_JITTER_CLOCK;
+				SetExtI2SAdcIn(&DigtalI2SIn);
+				SetExtI2SAdcInEnable(true);
+			}
 
-			SetExtI2SAdcIn(&DigtalI2SIn);
-			SetExtI2SAdcInEnable(true);
+			SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, true);
 		}
-
-		SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, true);
 	}
 
 	return 0;
@@ -115,12 +119,15 @@ static int mtk_dai_i2s2_adc2_start(struct snd_pcm_substream *substream)
 
 static int mtk_dai_i2s2_adc2_stop(struct snd_pcm_substream *substream)
 {
-	if (i2s2_adc2_is_started) {
-		pr_debug("%s()\n", __func__);
-		i2s2_adc2_is_started = false;
-		SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, false);
-		if (!GetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN))
-			SetExtI2SAdcInEnable(false);
+	/* always on clk for mck and blk of I2S1/I2S2 */
+	if (!mt_soc_i2s2_clk_always_on()) {
+		if (i2s2_adc2_is_started) {
+			pr_debug("%s()\n", __func__);
+			i2s2_adc2_is_started = false;
+			SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, false);
+			if (!GetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN))
+				SetExtI2SAdcInEnable(false);
+		}
 	}
 	return 0;
 }

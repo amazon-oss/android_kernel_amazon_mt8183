@@ -165,6 +165,8 @@ static unsigned int ADDADLSampleRateTransform(unsigned int sampleRate);
 static unsigned int ADDAULSampleRateTransform(unsigned int sampleRate);
 static unsigned int MDSampleRateTransform(unsigned int sampleRate);
 extern int mt_aud_i2s2_bit_width(void);
+extern int mt_soc_i2s1_clk_always_on(void);
+extern int mt_soc_i2s2_clk_always_on(void);
 
 /*
  *    function implementation
@@ -626,26 +628,28 @@ void EnableAPLLTunerbySampleRate(unsigned int SampleRate)
 
 void DisableAPLLTunerbySampleRate(unsigned int SampleRate)
 {
-	if (GetApllbySampleRate(SampleRate) == Soc_Aud_APLL1) {
-		APLL1TunerCounter--;
+	if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on())) {
+		if (GetApllbySampleRate(SampleRate) == Soc_Aud_APLL1) {
+			APLL1TunerCounter--;
 
-		if (APLL1TunerCounter == 0) {
-			Afe_Set_Reg(AFE_APLL1_TUNER_CFG, 0x0, 0x1);
-		} else if (APLL1TunerCounter < 0) {
-			pr_debug("%s(), warning, APLL1TunerCounter<0",
-				 __func__);
-			APLL1TunerCounter = 0;
-		}
+			if (APLL1TunerCounter == 0) {
+				Afe_Set_Reg(AFE_APLL1_TUNER_CFG, 0x0, 0x1);
+			} else if (APLL1TunerCounter < 0) {
+				pr_debug("%s(), warning, APLL1TunerCounter<0",
+					 __func__);
+				APLL1TunerCounter = 0;
+			}
 
-	} else if (GetApllbySampleRate(SampleRate) == Soc_Aud_APLL2) {
-		APLL2TunerCounter--;
+		} else if (GetApllbySampleRate(SampleRate) == Soc_Aud_APLL2) {
+			APLL2TunerCounter--;
 
-		if (APLL2TunerCounter == 0) {
-			Afe_Set_Reg(AFE_APLL2_TUNER_CFG, 0x0, 0x1);
-		} else if (APLL2TunerCounter < 0) {
-			pr_debug("%s(), warning, APLL2TunerCounter<0",
-				 __func__);
-			APLL2TunerCounter = 0;
+			if (APLL2TunerCounter == 0) {
+				Afe_Set_Reg(AFE_APLL2_TUNER_CFG, 0x0, 0x1);
+			} else if (APLL2TunerCounter < 0) {
+				pr_debug("%s(), warning, APLL2TunerCounter<0",
+					 __func__);
+				APLL2TunerCounter = 0;
+			}
 		}
 	}
 }
@@ -1630,16 +1634,15 @@ bool SetI2SDacEnable(bool bEnable)
 		 * ADDA UL DL (AFE_ADDA_UL_DL_CON0) ->
 		 * AFE (AFE_DAC_CON0) -> DL clock (AUDIO_TOP_CON0)
 		 */
-		SetDLSrcEnable(false);
-		Afe_Set_Reg(AFE_I2S_CON1, bEnable, 0x1);
-		SetADDAEnable(false);
-
-		/* should delayed 1/fs(smallest is 8k) = 125us before afe off */
-		usleep_range(125, 150);
+		if (!mt_soc_i2s1_clk_always_on()) {
+			SetDLSrcEnable(false);
+			Afe_Set_Reg(AFE_I2S_CON1, bEnable, 0x1);
+			SetADDAEnable(false);
 #ifdef CONFIG_FPGA_EARLY_PORTING
-		pr_info("%s(), disable fpga clock divide by 4", __func__);
-		Afe_Set_Reg(FPGA_CFG0, 0x0 << 1, 0x1 << 1);
+			pr_info("%s(), disable fpga clock divide by 4", __func__);
+			Afe_Set_Reg(FPGA_CFG0, 0x0 << 1, 0x1 << 1);
 #endif
+		}
 	}
 
 	AudDrv_GPIO_Request(bEnable, Soc_Aud_Digital_Block_ADDA_DL);

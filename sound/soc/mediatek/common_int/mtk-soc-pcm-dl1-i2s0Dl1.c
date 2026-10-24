@@ -52,9 +52,14 @@
 static struct afe_mem_control_t *pI2S0dl1MemControl;
 static struct snd_dma_buffer Dl1I2S0_Playback_dma_buf;
 static unsigned int mPlaybackDramState;
-
 static bool vcore_dvfs_enable;
+extern int mt_soc_i2s1_clk_always_on(void);
+extern int mt_soc_i2s2_clk_always_on(void);
 extern int mt_aud_i2s1_bit_width(void);
+extern int mtk_I2S0dl1_clock_on(void);
+extern int mt_aud_i2s1_samplerate(void);
+extern int mt_aud_i2s2_samplerate(void);
+
 
 /*
  *    function implementation
@@ -64,7 +69,7 @@ static int mtk_I2S0dl1_probe(struct platform_device *pdev);
 static int mtk_pcm_I2S0dl1_close(struct snd_pcm_substream *substream);
 static int mtk_afe_I2S0dl1_component_probe(struct snd_soc_component *component);
 
-static int mI2S0dl1_hdoutput_control;
+static int mI2S0dl1_hdoutput_control = true;
 static bool mPrepareDone;
 
 static const void *irq_user_id;
@@ -78,6 +83,66 @@ bool mI21SWLen;
 static const struct soc_enum Audio_I2S0dl1_Enum[] = {
 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(I2S0dl1_HD_output), I2S0dl1_HD_output),
 };
+
+/* always on i2s1 and i2s2 mck and bck at boot-up */
+int mtk_I2S0dl1_clock_on(void)
+{
+	pr_warn("%s\n", __func__);
+
+	if ((mt_soc_i2s1_clk_always_on()) || (mt_soc_i2s2_clk_always_on())) {
+
+		AudDrv_ANA_Clk_On();
+		AudDrv_Clk_On();
+		EnableALLbySampleRate(mt_aud_i2s1_samplerate());
+		EnableAPLLTunerbySampleRate(mt_aud_i2s1_samplerate());
+
+		/* always on i2s1 mck and bck */
+		if (mt_soc_i2s1_clk_always_on()) {
+			SetCLkMclk(Soc_Aud_I2S1, mt_aud_i2s1_samplerate());
+			EnableI2SCLKDiv(Soc_Aud_I2S1_MCKDIV, true);
+			SetSampleRate(Soc_Aud_Digital_Block_MEM_I2S, mt_aud_i2s1_samplerate());
+			SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC, true);
+			SetI2SDacOut(mt_aud_i2s1_samplerate(),1, mI21SWLen);
+			SetI2SDacEnable(true);
+		}
+		/* always on i2s2 bck */
+		if (mt_soc_i2s2_clk_always_on()) {
+			SetCLkMclk(Soc_Aud_I2S2, mt_aud_i2s2_samplerate());
+			EnableI2SCLKDiv(Soc_Aud_I2S2_MCKDIV, true);
+			/* SetSampleRate(Soc_Aud_Digital_Block_I2S_IN, 16000); */
+			SetI2s2Adc2Out(mt_aud_i2s2_samplerate());
+		}
+	}
+
+	return 0;
+}
+EXPORT_SYMBOL(mtk_I2S0dl1_clock_on);
+
+int mtk_I2S0dl1_clock_off(void)
+{
+	pr_warn("%s\n", __func__);
+	if ((!mt_soc_i2s1_clk_always_on()) && (!mt_soc_i2s2_clk_always_on())) {
+		AudDrv_ANA_Clk_Off();
+		AudDrv_Clk_Off();
+		DisableALLbySampleRate(48000);
+		DisableAPLLTunerbySampleRate(48000);
+	}
+
+	if (!mt_soc_i2s1_clk_always_on()) {
+		if (GetI2SDacEnable() == false)
+			SetI2SDacEnable(false); /* disable for alway on I2S1 bck/mck */
+		SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC, false);
+	}
+
+	if (!mt_soc_i2s2_clk_always_on()) {
+		Afe_Set_Reg(AFE_I2S_CON2, 0x0, 0x1); /* disable for alway on I2S2 bck/mck */
+		SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, false);
+	}
+	/* EnableAfe(false); */
+
+	return 0;
+}
+EXPORT_SYMBOL(mtk_I2S0dl1_clock_off);
 
 static int Audio_I2S0dl1_hdoutput_Get(struct snd_kcontrol *kcontrol,
 				      struct snd_ctl_elem_value *ucontrol)
@@ -288,30 +353,34 @@ static int mtk_pcm_I2S0dl1_close(struct snd_pcm_substream *substream)
 		SetIntfConnection(Soc_Aud_InterCon_DisConnect,
 				  Soc_Aud_AFE_IO_Block_MEM_DL1,
 				  Soc_Aud_AFE_IO_Block_I2S1_DAC_2);
-		/* stop DAC output */
-		SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC, false);
-		if (GetI2SDacEnable() == false)
-			SetI2SDacEnable(false);
+		if (!mt_soc_i2s1_clk_always_on()) {
+			/* stop DAC output */
+			SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC, false);
+			if (GetI2SDacEnable() == false)
+				SetI2SDacEnable(false);
 
-		RemoveMemifSubStream(Soc_Aud_Digital_Block_MEM_DL1, substream);
+			RemoveMemifSubStream(Soc_Aud_Digital_Block_MEM_DL1, substream);
 
-		if (mI2S0dl1_hdoutput_control == true) {
-			pr_debug("%s(), mI2S0dl1_hdoutput_control = %d\n",
-				__func__, mI2S0dl1_hdoutput_control);
-			/* here to close APLL */
-			if (!mtk_soc_always_hd) {
-				DisableAPLLTunerbySampleRate(
-					substream->runtime->rate);
-				DisableALLbySampleRate(
-					substream->runtime->rate);
+			if (mI2S0dl1_hdoutput_control == true) {
+				pr_debug("%s(), mI2S0dl1_hdoutput_control = %d\n",
+					__func__, mI2S0dl1_hdoutput_control);
+				/* here to close APLL */
+				if (!mtk_soc_always_hd) {
+					DisableAPLLTunerbySampleRate(
+						substream->runtime->rate);
+					DisableALLbySampleRate(
+						substream->runtime->rate);
+				}
+
+				EnableI2SCLKDiv(Soc_Aud_I2S1_MCKDIV, false);
+				EnableI2SCLKDiv(Soc_Aud_I2S3_MCKDIV, false);
 			}
-
-			EnableI2SCLKDiv(Soc_Aud_I2S1_MCKDIV, false);
-			EnableI2SCLKDiv(Soc_Aud_I2S3_MCKDIV, false);
+			EnableAfe(false);
 		}
-		EnableAfe(false);
 		mPrepareDone = false;
 	}
+
+	RemoveMemifSubStream(Soc_Aud_Digital_Block_MEM_DL1, substream);
 
 	irq1_cnt = 0; /* reset irq1_cnt */
 
@@ -375,26 +444,32 @@ static int mtk_pcm_I2S0dl1_prepare(struct snd_pcm_substream *substream)
 				EnableAPLLTunerbySampleRate(runtime->rate);
 			}
 
-			SetCLkMclk(Soc_Aud_I2S1,
-				   runtime->rate); /* select I2S */
-			SetCLkMclk(Soc_Aud_I2S3, runtime->rate);
+			if (!mt_soc_i2s1_clk_always_on()) {
+				SetCLkMclk(Soc_Aud_I2S1,
+					   runtime->rate); /* select I2S */
+				SetCLkMclk(Soc_Aud_I2S3, runtime->rate);
 
-			EnableI2SCLKDiv(Soc_Aud_I2S1_MCKDIV, true);
-			EnableI2SCLKDiv(Soc_Aud_I2S3_MCKDIV, true);
+				/* EnableI2SDivPower(AUDIO_APLL12_DIV1, true); */
+				/* EnableI2SDivPower(AUDIO_APLL12_DIV3, true); */
 
+				EnableI2SCLKDiv(Soc_Aud_I2S1_MCKDIV, true);
+				EnableI2SCLKDiv(Soc_Aud_I2S3_MCKDIV, true);
+			}
 		}
 
 		/* start I2S DAC out */
-		if (GetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC) ==
-		    false) {
-			SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC,
-					    true);
-			SetI2SDacOut(substream->runtime->rate,
-				     mI2S0dl1_hdoutput_control, mI2SWLen);
-			SetI2SDacEnable(true);
-		} else {
-			SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC,
-					    true);
+		if (!mt_soc_i2s1_clk_always_on()) {
+			if (GetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC) ==
+			    false) {
+				SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC,
+						    true);
+				SetI2SDacOut(substream->runtime->rate,
+					     mI2S0dl1_hdoutput_control, mI2SWLen);
+				SetI2SDacEnable(true);
+			} else {
+				SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_OUT_DAC,
+						    true);
+			}
 		}
 
 		EnableAfe(true);

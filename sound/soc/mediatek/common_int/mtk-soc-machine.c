@@ -104,6 +104,30 @@ int mt_aud_i2s1_bit_width(void)
 }
 EXPORT_SYMBOL(mt_aud_i2s1_bit_width);
 
+int mt_soc_i2s1_clk_always_on(void)
+{
+	return 0;
+}
+EXPORT_SYMBOL(mt_soc_i2s1_clk_always_on);
+
+int mt_soc_i2s2_clk_always_on(void)
+{
+	return 0;
+}
+EXPORT_SYMBOL(mt_soc_i2s2_clk_always_on);
+
+int mt_aud_i2s1_samplerate(void)
+{
+	return 0;
+}
+EXPORT_SYMBOL(mt_aud_i2s1_samplerate);
+
+int mt_aud_i2s2_samplerate(void)
+{
+	return 0;
+}
+EXPORT_SYMBOL(mt_aud_i2s2_samplerate);
+
 #ifdef CONFIG_DEBUG_FS
 #include <linux/debugfs.h>
 
