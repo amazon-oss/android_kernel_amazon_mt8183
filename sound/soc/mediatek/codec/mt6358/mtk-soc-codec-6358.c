@@ -7508,6 +7508,272 @@ static void ADC_LOOP_DAC_Func(int command)
 	/* 6752 TODO? */
 }
 
+enum {
+	AUDIO_ANALOG_LOOPBACK_OFF = 0,
+	AUDIO_ANALOG_AMIC_LOOP_HP,
+	AUDIO_ANALOG_AMIC_LOOP_SPEAKER,
+	AUDIO_ANALOG_HEADSET_MIC_LOOP_HP,
+	AUDIO_ANALOG_HEADSET_MIC_LOOP_SPEAKER,
+} AUDIO_ANALOG_LOOPBACK;
+
+static void Set_Mic_Source(int source) /* 1: headset mic 0: analog mic */
+{
+	pr_debug("%s source = %s\n", __func__, source?"Headset Mic":"AMIC");
+
+	if (source)
+		mCodec_data->ana_mux[MICSOURCE_MUX_IN_1] = 1;
+	else
+		mCodec_data->ana_mux[MICSOURCE_MUX_IN_1] = 0;
+}
+
+static void Enable_ADC_In(bool enable)
+{
+	pr_debug("%s enable = %d\n", __func__, enable);
+
+	if (enable) {
+		if (mCodec_data->dev_power[ANA_DEV_IN_ADC1] == false) {
+			if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_ACC)
+				TurnOnADcPowerACC(ANA_DEV_IN_ADC1, true);
+			else if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_DCC)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC1, true, 0);
+			else if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_DMIC)
+				TurnOnADcPowerDmic(ANA_DEV_IN_ADC1, true);
+			else if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_DCCECMDIFF)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC1, true, 1);
+			else if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_DCCECMSINGLE)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC1, true, 2);
+			mCodec_data->dev_power[ANA_DEV_IN_ADC1] = true;
+		}
+
+		if (mCodec_data->dev_power[ANA_DEV_IN_ADC2] == false) {
+			if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_ACC)
+				TurnOnADcPowerACC(ANA_DEV_IN_ADC2, true);
+			else if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_DCC)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC2, true, 0);
+			else if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_DMIC)
+				TurnOnADcPowerDmic(ANA_DEV_IN_ADC2, true);
+			else if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_DCCECMDIFF)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC2, true, 1);
+			else if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_DCCECMSINGLE)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC2, true, 2);
+			mCodec_data->dev_power[ANA_DEV_IN_ADC2] = true;
+		}
+	} else {
+		if (mCodec_data->dev_power[ANA_DEV_IN_ADC1]) {
+			mCodec_data->dev_power[ANA_DEV_IN_ADC1] = false;
+			if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_ACC)
+				TurnOnADcPowerACC(ANA_DEV_IN_ADC1, false);
+			else if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_DCC)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC1, false, 0);
+			else if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_DMIC)
+				TurnOnADcPowerDmic(ANA_DEV_IN_ADC1, false);
+			else if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_DCCECMDIFF)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC1, false, 1);
+			else if (mAudio_Analog_Mic1_mode == ANA_UL_MODE_DCCECMSINGLE)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC1, false, 2);
+		}
+
+		if (mCodec_data->dev_power[ANA_DEV_IN_ADC2]) {
+			mCodec_data->dev_power[ANA_DEV_IN_ADC2] = false;
+			if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_ACC)
+				TurnOnADcPowerACC(ANA_DEV_IN_ADC2, false);
+			else if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_DCC)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC2, false, 0);
+			else if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_DMIC)
+				TurnOnADcPowerDmic(ANA_DEV_IN_ADC2, false);
+			else if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_DCCECMDIFF)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC2, false, 1);
+			else if (mAudio_Analog_Mic2_mode == ANA_UL_MODE_DCCECMSINGLE)
+				TurnOnADcPowerDCC(ANA_DEV_IN_ADC2, false, 2);
+		}
+	}
+}
+
+static void ADC_LOOP_DAC_Off(void)
+{
+	pr_debug("%s\n", __func__);
+
+	Enable_ADC_In(false);
+
+	if (mCodec_data->dev_power[ANA_DEV_OUT_SPEAKERL] == true) {
+		mCodec_data->dev_power[ANA_DEV_OUT_SPEAKERL] = false;
+		Speaker_Amp_Change(false);
+	}
+
+	if (mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] == true) {
+		mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] = false;
+		if (strcmp(CONFIG_ARCH_MTK_PROJECT, "maverick") == 0 ||
+		    strcmp(CONFIG_ARCH_MTK_PROJECT, "trona") == 0)
+			AudDrv_GPIO_EXT_SPK_AMP_Select(false,
+				 mCodec_data->ana_gain[ANA_GAIN_EXT_SPK_AMP]);
+		else
+			Ext_Speaker_Amp_Change(false);
+	}
+
+	if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] == true) {
+		mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] = false;
+		Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_LEFT1, false);
+	}
+	if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] == true) {
+		mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] = false;
+		Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_RIGHT1, false);
+	}
+}
+
+static void ADC_LOOP_DAC_Function(int mode)
+{
+	pr_debug("%s value = %d\n", __func__, mode);
+
+	mBlockSampleRate[ANA_DEV_IN_ADC] = 48000;
+	mBlockSampleRate[ANA_DEV_OUT_DAC] = 48000;
+
+	switch (mode) {
+	case AUDIO_ANALOG_HEADSET_MIC_LOOP_SPEAKER:
+		mCodec_data->ana_gain[ANA_GAIN_MICAMP1] = 5;
+		mCodec_data->ana_gain[ANA_GAIN_MICAMP2] = 5;
+
+		mAudio_Analog_Mic1_mode  = ANA_UL_MODE_ACC;
+		mAudio_Analog_Mic2_mode  = ANA_UL_MODE_ACC;
+
+		Set_Mic_Source(1); /* 1 for headset mic */
+		Enable_ADC_In(true);
+
+		if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] == false) {
+			Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_LEFT1, true);
+			mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] = true;
+		}
+		if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] == false) {
+			Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_RIGHT1, true);
+			mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] = true;
+		}
+
+		if (mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] == false) {
+			if (strcmp(CONFIG_ARCH_MTK_PROJECT, "maverick") == 0 ||
+			    strcmp(CONFIG_ARCH_MTK_PROJECT, "trona") == 0)
+				AudDrv_GPIO_EXT_SPK_AMP_Select(true,
+					 mCodec_data->ana_gain[ANA_GAIN_EXT_SPK_AMP]);
+			else
+				Ext_Speaker_Amp_Change(true);
+			mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] = true;
+		}
+		break;
+	case AUDIO_ANALOG_HEADSET_MIC_LOOP_HP:
+		mCodec_data->ana_gain[ANA_GAIN_MICAMP1] = 5;
+		mCodec_data->ana_gain[ANA_GAIN_MICAMP2] = 5;
+
+		mAudio_Analog_Mic1_mode  = ANA_UL_MODE_ACC;
+		mAudio_Analog_Mic2_mode  = ANA_UL_MODE_ACC;
+
+		Set_Mic_Source(1); /* 1 for headset mic */
+		Enable_ADC_In(true);
+
+		mCodec_data->ana_gain[ANA_GAIN_HPOUTL] = 0;
+		mCodec_data->ana_gain[ANA_GAIN_HPOUTR] = 0;
+
+		if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] == false) {
+			Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_LEFT1, true);
+			mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] = true;
+		}
+		if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] == false) {
+			Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_RIGHT1, true);
+			mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] = true;
+		}
+		break;
+	case AUDIO_ANALOG_AMIC_LOOP_SPEAKER:
+		mCodec_data->ana_gain[ANA_GAIN_MICAMP1] = 5;
+		mCodec_data->ana_gain[ANA_GAIN_MICAMP2] = 5;
+
+		mAudio_Analog_Mic1_mode  = ANA_UL_MODE_ACC;
+		mAudio_Analog_Mic2_mode  = ANA_UL_MODE_ACC;
+
+		Set_Mic_Source(0); /* 0 for analog mic */
+		Enable_ADC_In(true);
+
+		if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] == false) {
+			Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_LEFT1, true);
+			mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] = true;
+		}
+		if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] == false) {
+			Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_RIGHT1, true);
+			mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] = true;
+		}
+
+		if (mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] == false) {
+			if (strcmp(CONFIG_ARCH_MTK_PROJECT, "maverick") == 0 ||
+			    strcmp(CONFIG_ARCH_MTK_PROJECT, "trona") == 0)
+				AudDrv_GPIO_EXT_SPK_AMP_Select(true,
+					 mCodec_data->ana_gain[ANA_GAIN_EXT_SPK_AMP]);
+			else
+				Ext_Speaker_Amp_Change(true);
+			mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] = true;
+		}
+		break;
+	case AUDIO_ANALOG_AMIC_LOOP_HP:
+		mCodec_data->ana_gain[ANA_GAIN_MICAMP1] = 5;
+		mCodec_data->ana_gain[ANA_GAIN_MICAMP2] = 5;
+
+		mAudio_Analog_Mic1_mode  = ANA_UL_MODE_ACC;
+		mAudio_Analog_Mic2_mode  = ANA_UL_MODE_ACC;
+
+		Set_Mic_Source(0); /* 0 for analog mic */
+		Enable_ADC_In(true);
+
+		mCodec_data->ana_gain[ANA_GAIN_HPOUTL] = 0;
+		mCodec_data->ana_gain[ANA_GAIN_HPOUTR] = 0;
+
+		if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] == false) {
+			Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_LEFT1, true);
+			mCodec_data->dev_power[ANA_DEV_OUT_HEADSETL] = true;
+		}
+		if (mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] == false) {
+			Audio_Amp_Change(AUDIO_ANALOG_CHANNELS_RIGHT1, true);
+			mCodec_data->dev_power[ANA_DEV_OUT_HEADSETR] = true;
+		}
+		break;
+	case AUDIO_ANALOG_LOOPBACK_OFF:
+		ADC_LOOP_DAC_Off();
+		break;
+	default:
+		pr_debug("unsupported codec loopback mode!!!\n");
+	}
+}
+
+static const char * const Pmic_Loopback_Mode[] = {
+	"OFF", "AMIC_TO_HP", "AMIC_TO_SPK", "HEADSET_MIC_TO_HP", "HEADSET_MIC_TO_SPK"};
+static int Codec_Loopback_Mode;
+
+static int Codec_Loopback_Mode_Get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+{
+	pr_debug("%s()\n", __func__);
+	ucontrol->value.integer.value[0] = Codec_Loopback_Mode;
+	return 0;
+}
+
+static int Codec_Loopback_Mode_Set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+{
+	if (ucontrol->value.enumerated.item[0] > ARRAY_SIZE(Pmic_Loopback_Mode)) {
+		pr_debug("%s return -EINVAL\n", __func__);
+		return -EINVAL;
+	}
+
+	Codec_Loopback_Mode = ucontrol->value.integer.value[0];
+
+	pr_debug("%s() Codec_Loopback_Mode = %d\n", __func__, Codec_Loopback_Mode);
+
+	ADC_LOOP_DAC_Function(Codec_Loopback_Mode);
+
+	return 0;
+}
+
+static const struct soc_enum Pmic_Loopback_Test_Enum[] = {
+	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(Pmic_Loopback_Mode), Pmic_Loopback_Mode),
+};
+
+static const struct snd_kcontrol_new mt6358_pmic_loopback_Test_controls[] = {
+	SOC_ENUM_EXT("Codec_Loopback_Setting", Pmic_Loopback_Test_Enum[0],
+		 Codec_Loopback_Mode_Get, Codec_Loopback_Mode_Set),
+};
+
 static bool DAC_LOOP_DAC_HS_flag;
 static int ADC_LOOP_DAC_HS_Get(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
@@ -7871,6 +8137,9 @@ static int mt6358_component_probe(struct snd_soc_component *component)
 				   ARRAY_SIZE(mt6358_pmic_Test_controls));
 	snd_soc_add_component_controls(component, Audio_snd_auxadc_controls,
 				   ARRAY_SIZE(Audio_snd_auxadc_controls));
+
+	snd_soc_add_component_controls(component, mt6358_pmic_loopback_Test_controls,
+				   ARRAY_SIZE(mt6358_pmic_loopback_Test_controls));
 
 	/* here to set  private data */
 	mCodec_data = kzalloc(sizeof(struct mt6358_codec_priv), GFP_KERNEL);
