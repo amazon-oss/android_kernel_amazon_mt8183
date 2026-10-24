@@ -88,6 +88,7 @@ static DEFINE_SPINLOCK(afe_mem_blk_ul3_lock);
 static DEFINE_SPINLOCK(afe_mem_blk_dai_lock);
 static DEFINE_SPINLOCK(afe_mem_blk_moddai_lock);
 static DEFINE_SPINLOCK(afe_mem_blk_awb_lock);
+static DEFINE_SPINLOCK(afe_mem_blk_awb2_lock);
 static DEFINE_SPINLOCK(auddrv_dl2_lock);
 static DEFINE_SPINLOCK(auddrv_dl3_lock);
 static unsigned long spinlock_flags[Soc_Aud_Digital_Block_MEM_HDMI + 1];
@@ -1634,6 +1635,7 @@ bool checkUplinkMEMIfStatus(void)
 	return mAudioMEMIF[Soc_Aud_Digital_Block_MEM_VUL]->mState ||
 	       mAudioMEMIF[Soc_Aud_Digital_Block_MEM_DAI]->mState ||
 	       mAudioMEMIF[Soc_Aud_Digital_Block_MEM_AWB]->mState ||
+	       mAudioMEMIF[Soc_Aud_Digital_Block_MEM_AWB2]->mState ||
 	       mAudioMEMIF[Soc_Aud_Digital_Block_MEM_MOD_DAI]->mState ||
 	       mAudioMEMIF[Soc_Aud_Digital_Block_MEM_VUL_DATA2]->mState;
 }
@@ -1929,6 +1931,7 @@ int AudDrv_Allocate_mem_Buffer(struct device *pDev,
 	case Soc_Aud_Digital_Block_MEM_DL3:
 	case Soc_Aud_Digital_Block_MEM_DAI:
 	case Soc_Aud_Digital_Block_MEM_AWB:
+	case Soc_Aud_Digital_Block_MEM_AWB2:
 	case Soc_Aud_Digital_Block_MEM_MOD_DAI:
 	/*case Soc_Aud_Digital_Block_MEM_DL1_DATA2:*/
 	case Soc_Aud_Digital_Block_MEM_VUL_DATA2:
@@ -2261,6 +2264,127 @@ void Auddrv_AWB_Interrupt_Handler(void)
 		mBlock->u4DMAReadIdx += MaxCopySize;
 		mBlock->u4DMAReadIdx %= mBlock->u4BufferSize;
 		Clear_Mem_CopySize(Soc_Aud_Digital_Block_MEM_AWB);
+		/* pr_debug("%s read  ReadIdx:0x%x, WriteIdx:0x%x,
+		 * BufAddr:0x%x  CopySize =0x%x\n", __func__,
+		 * mBlock->u4DMAReadIdx, mBlock->u4WriteIdx,
+		 * mBlock->pucPhysBufAddr, mBlock->u4MaxCopySize);
+		 */
+	}
+
+	/* HW already fill in */
+	Hw_Get_bytes =
+		(HW_Cur_ReadIdx - mBlock->pucPhysBufAddr) - mBlock->u4WriteIdx;
+	if (Hw_Get_bytes < 0)
+		Hw_Get_bytes += mBlock->u4BufferSize;
+
+	/* pr_debug("%s Get_bytes:0x%x,Cur_ReadIdx:0x%x,ReadIdx:0x%x,
+	 * WriteIdx:0x%x,BufAddr:0x%x Remained = 0x%x\n",
+	 * __func__, Hw_Get_bytes, HW_Cur_ReadIdx, mBlock->u4DMAReadIdx,
+	 * mBlock->u4WriteIdx, mBlock->pucPhysBufAddr, mBlock->u4DataRemained);
+	 */
+	mBlock->u4WriteIdx += Hw_Get_bytes;
+	mBlock->u4WriteIdx %= mBlock->u4BufferSize;
+	mBlock->u4DataRemained += Hw_Get_bytes;
+
+	/* buffer overflow */
+	if (mBlock->u4DataRemained > mBlock->u4BufferSize) {
+		pr_debug("%s buffer overflow u4DMAReadIdx:%x, u4WriteIdx:%x, u4DataRemained:%x, u4BufferSize:%x\n",
+			__func__, mBlock->u4DMAReadIdx, mBlock->u4WriteIdx,
+			mBlock->u4DataRemained, mBlock->u4BufferSize);
+		mBlock->u4DataRemained %= mBlock->u4BufferSize;
+	}
+
+	Mem_Block->interruptTrigger = 1;
+	temp = Mem_Block->substreamL;
+
+	while (temp != NULL) {
+		if (temp->substream != NULL) {
+			temp_cnt = Mem_Block->MemIfNum;
+			Mem_Block->mWaitForIRQ = true;
+			spin_unlock_irqrestore(&Mem_Block->substream_lock,
+					       flags);
+			snd_pcm_period_elapsed(temp->substream);
+			Mem_Block->mWaitForIRQ = false;
+			spin_lock_irqsave(&Mem_Block->substream_lock, flags);
+
+			if (temp_cnt != Mem_Block->MemIfNum) {
+				pr_debug(
+					"%s() temp_cnt = %u, Mem_Block->MemIfNum = %u\n",
+					__func__, temp_cnt,
+					Mem_Block->MemIfNum);
+				temp = Mem_Block->substreamL;
+			}
+		}
+		if (temp != NULL)
+			temp = temp->next;
+	}
+
+	spin_unlock_irqrestore(&Mem_Block->substream_lock, flags);
+	/* pr_debug("-%s u4DMAReadIdx:0x%x, u4WriteIdx:0x%x
+	 * mBlock->u4DataRemained = 0x%x\n", __func__,
+	 * mBlock->u4DMAReadIdx, mBlock->u4WriteIdx, mBlock->u4DataRemained);
+	 */
+}
+
+void Auddrv_AWB2_Interrupt_Handler(void)
+{
+	struct afe_mem_control_t *Mem_Block =
+		AFE_Mem_Control_context[Soc_Aud_Digital_Block_MEM_AWB2];
+	kal_uint32 HW_Cur_ReadIdx = 0;
+	kal_uint32 MaxCopySize = 0;
+	kal_int32 Hw_Get_bytes = 0;
+	struct substream_list *temp = NULL;
+	struct afe_block_t *mBlock = NULL;
+	unsigned long flags;
+	kal_uint32 temp_cnt = 0;
+
+	if (Mem_Block == NULL) {
+		pr_err("-%s()Mem_Block == NULL\n ", __func__);
+		return;
+	}
+
+	spin_lock_irqsave(&Mem_Block->substream_lock, flags);
+
+	if (GetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_AWB2) == false) {
+		/* pr_debug("%s(),
+		 * GetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_AWB2) == false,
+		 * return\n ", __func__);
+		 */
+		spin_unlock_irqrestore(&Mem_Block->substream_lock, flags);
+		pr_err("-%s(), GetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_AWB2) = %d\n ",
+		       __func__,
+		       GetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_AWB2));
+		return;
+	}
+
+	mBlock = &Mem_Block->rBlock;
+	HW_Cur_ReadIdx = word_size_align(Afe_Get_Reg(AFE_AWB2_CUR));
+	/* pr_debug("+%s HW_Cur_ReadIdx = 0x%x\n ",
+	 * __func__, HW_Cur_ReadIdx);
+	 */
+
+	if (CheckSize(HW_Cur_ReadIdx)) {
+		spin_unlock_irqrestore(&Mem_Block->substream_lock, flags);
+		return;
+	}
+
+	if (mBlock->pucVirtBufAddr == NULL) {
+		spin_unlock_irqrestore(&Mem_Block->substream_lock, flags);
+		return;
+	}
+
+	MaxCopySize = Get_Mem_MaxCopySize(Soc_Aud_Digital_Block_MEM_AWB2);
+	/* pr_debug("1  mBlock = %p MaxCopySize = 0x%x u4BufferSize = 0x%x\n",
+	 * mBlock, MaxCopySize, mBlock->u4BufferSize);
+	 */
+
+	if (MaxCopySize) {
+		if (MaxCopySize > mBlock->u4BufferSize)
+			MaxCopySize = mBlock->u4BufferSize;
+		mBlock->u4DataRemained -= MaxCopySize;
+		mBlock->u4DMAReadIdx += MaxCopySize;
+		mBlock->u4DMAReadIdx %= mBlock->u4BufferSize;
+		Clear_Mem_CopySize(Soc_Aud_Digital_Block_MEM_AWB2);
 		/* pr_debug("%s read  ReadIdx:0x%x, WriteIdx:0x%x,
 		 * BufAddr:0x%x  CopySize =0x%x\n", __func__,
 		 * mBlock->u4DMAReadIdx, mBlock->u4WriteIdx,
@@ -2861,6 +2985,8 @@ struct snd_dma_buffer *Get_Mem_Buffer(enum soc_aud_digital_block MemBlock)
 	case Soc_Aud_Digital_Block_MEM_DAI:
 		return Audio_dma_buf[MemBlock];
 	case Soc_Aud_Digital_Block_MEM_AWB:
+		return Audio_dma_buf[MemBlock];
+	case Soc_Aud_Digital_Block_MEM_AWB2:
 		return Audio_dma_buf[MemBlock];
 	case Soc_Aud_Digital_Block_MEM_MOD_DAI:
 		return Audio_dma_buf[MemBlock];
@@ -4355,6 +4481,9 @@ get_ulmem_frame_index(struct snd_pcm_substream *substream,
 			HW_Cur_ReadIdx =
 				word_size_align(Afe_Get_Reg(AFE_AWB_CUR));
 			break;
+		case Soc_Aud_Digital_Block_MEM_AWB2:
+			HW_Cur_ReadIdx = word_size_align(Afe_Get_Reg(AFE_AWB2_CUR));
+			break;
 		case Soc_Aud_Digital_Block_MEM_MOD_DAI:
 			HW_Cur_ReadIdx =
 				word_size_align(Afe_Get_Reg(AFE_MOD_DAI_CUR));
@@ -4448,6 +4577,7 @@ snd_pcm_uframes_t get_mem_frame_index(struct snd_pcm_substream *substream,
 	case Soc_Aud_Digital_Block_MEM_AWB:
 	case Soc_Aud_Digital_Block_MEM_MOD_DAI:
 	case Soc_Aud_Digital_Block_MEM_VUL_DATA2:
+	case Soc_Aud_Digital_Block_MEM_AWB2:
 		return get_ulmem_frame_index(substream, afe_mem_control,
 					     mem_block);
 	default:
@@ -4493,6 +4623,9 @@ void mem_blk_spinlock(enum soc_aud_digital_block mem_blk)
 		spin_lock_irqsave(
 			&afe_mem_blk_awb_lock,
 			spinlock_flags[Soc_Aud_Digital_Block_MEM_AWB]);
+		break;
+	case Soc_Aud_Digital_Block_MEM_AWB2:
+		spin_lock_irqsave(&afe_mem_blk_awb2_lock, spinlock_flags[Soc_Aud_Digital_Block_MEM_AWB2]);
 		break;
 	case Soc_Aud_Digital_Block_MEM_MOD_DAI:
 		spin_lock_irqsave(
@@ -4551,6 +4684,9 @@ void mem_blk_spinunlock(enum soc_aud_digital_block mem_blk)
 		spin_unlock_irqrestore(
 			&afe_mem_blk_awb_lock,
 			spinlock_flags[Soc_Aud_Digital_Block_MEM_AWB]);
+		break;
+	case Soc_Aud_Digital_Block_MEM_AWB2:
+		spin_unlock_irqrestore(&afe_mem_blk_awb2_lock, spinlock_flags[Soc_Aud_Digital_Block_MEM_AWB2]);
 		break;
 	case Soc_Aud_Digital_Block_MEM_MOD_DAI:
 		spin_unlock_irqrestore(
@@ -4936,6 +5072,7 @@ int mtk_memblk_copy(struct snd_pcm_substream *substream, int channel,
 	case Soc_Aud_Digital_Block_MEM_VUL:
 	case Soc_Aud_Digital_Block_MEM_DAI:
 	case Soc_Aud_Digital_Block_MEM_AWB:
+	case Soc_Aud_Digital_Block_MEM_AWB2:
 	case Soc_Aud_Digital_Block_MEM_MOD_DAI:
 	case Soc_Aud_Digital_Block_MEM_VUL_DATA2:
 	case Soc_Aud_Digital_Block_MEM_VUL2:
@@ -4988,6 +5125,10 @@ int set_memif_addr(int mem_blk, dma_addr_t addr, size_t size)
 	case Soc_Aud_Digital_Block_MEM_AWB:
 		Afe_Set_Reg(AFE_AWB_BASE, addr, 0xffffffff);
 		Afe_Set_Reg(AFE_AWB_END, addr + (size - 1), 0xffffffff);
+		break;
+	case Soc_Aud_Digital_Block_MEM_AWB2:
+		Afe_Set_Reg(AFE_AWB2_BASE, addr, 0xffffffff);
+		Afe_Set_Reg(AFE_AWB2_END, addr + (size - 1), 0xffffffff);
 		break;
 	case Soc_Aud_Digital_Block_MEM_DL3:
 #ifdef MT6771_SND_SOC

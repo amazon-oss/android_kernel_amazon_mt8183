@@ -3295,6 +3295,8 @@ static void Aud_IRQ2_Handler(void)
 		Auddrv_UL1_Interrupt_Handler();
 	if (GetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_AWB))
 		Auddrv_AWB_Interrupt_Handler();
+	if (GetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_AWB2))
+		Auddrv_AWB2_Interrupt_Handler();
 	if (GetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_DAI))
 		Auddrv_DAI_Interrupt_Handler();
 	if (GetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_VUL_DATA2))
