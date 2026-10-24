@@ -49,6 +49,8 @@
 #include "mtk-soc-pcm-common.h"
 #include "mtk-soc-pcm-platform.h"
 
+#define DEFAULT_PLAYBACK_STATE 0
+
 static struct afe_mem_control_t *pI2S0dl1MemControl;
 static struct snd_dma_buffer Dl1I2S0_Playback_dma_buf;
 static unsigned int mPlaybackDramState;
@@ -60,22 +62,31 @@ extern int mtk_I2S0dl1_clock_on(void);
 extern int mt_aud_i2s1_samplerate(void);
 extern int mt_aud_i2s2_samplerate(void);
 
+struct mt_pcm_i2s0Dl1_priv {
+	int playback_state;
+};
 
 /*
  *    function implementation
  */
-
+static long long mtk_pcm_I2S0dl1_get_next_write_timestamp(void);
 static int mtk_I2S0dl1_probe(struct platform_device *pdev);
 static int mtk_pcm_I2S0dl1_close(struct snd_pcm_substream *substream);
 static int mtk_afe_I2S0dl1_component_probe(struct snd_soc_component *component);
 
 static int mI2S0dl1_hdoutput_control = true;
 static bool mPrepareDone;
+static bool mCopyFlag;
 
 static const void *irq_user_id;
 static unsigned int irq1_cnt;
 
 static struct device *mDev;
+static struct snd_pcm_substream *I2S0dl1_substream;
+extern u64 mtk_timer_get_cnt(u8 timer);
+static unsigned long copy_count;
+#define GPT6_CLOCK_COUNT_PER_SEC (13000000LL) /* 13MHz for GPT6 */
+#define BYTES_OF_INT64 (sizeof(int64_t))
 
 const char *const I2S0dl1_HD_output[] = {"Off", "On"};
 bool mI21SWLen;
@@ -83,6 +94,25 @@ bool mI21SWLen;
 static const struct soc_enum Audio_I2S0dl1_Enum[] = {
 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(I2S0dl1_HD_output), I2S0dl1_HD_output),
 };
+
+static int Audio_I2S0dl1_timestamp_Get(struct snd_kcontrol *kcontrol,
+					struct snd_ctl_elem_value *ucontrol)
+{
+	/* calculate the remain buffer for the timestamp */
+	long long mI2S0dl1_next_write_timestamp;
+
+	mI2S0dl1_next_write_timestamp = mtk_pcm_I2S0dl1_get_next_write_timestamp();
+	ucontrol->value.integer64.value[0] = mI2S0dl1_next_write_timestamp;
+	pr_debug("Audio_I2S0dl1_timestamp_Get = 0x%llx\n", mI2S0dl1_next_write_timestamp);
+	return 0;
+}
+
+static int Audio_I2S0dl1_timestamp_Set(struct snd_kcontrol *kcontrol,
+					struct snd_ctl_elem_value *ucontrol)
+{
+	pr_warn("Audio_I2S0dl1_timestamp_Set do nothing\n");
+	return 0;
+}
 
 /* always on i2s1 and i2s2 mck and bck at boot-up */
 int mtk_I2S0dl1_clock_on(void)
@@ -205,11 +235,36 @@ static int Audio_Irqcnt1_Set(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
+static int Audio_I2S0dl1_playback_status_Set(struct snd_kcontrol *kcontrol,
+                                           struct snd_ctl_elem_value *ucontrol)
+{
+	struct mt_pcm_i2s0Dl1_priv *priv = dev_get_drvdata(mDev);
+	priv->playback_state = ucontrol->value.integer.value[0];
+	pr_debug("Audio_I2S0dl1_playback_status_Set = %d\n", priv->playback_state);
+	return 0;
+}
+
+static int Audio_I2S0dl1_playback_status_Get(struct snd_kcontrol *kcontrol,
+                                           struct snd_ctl_elem_value *ucontrol)
+{
+	struct mt_pcm_i2s0Dl1_priv *priv = dev_get_drvdata(mDev);
+	ucontrol->value.integer.value[0] = priv->playback_state;
+	pr_debug("Audio_I2S0dl1_playback_status_Get = %d\n", priv->playback_state);
+	return 0;
+}
+
 static const struct snd_kcontrol_new Audio_snd_I2S0dl1_controls[] = {
 	SOC_ENUM_EXT("Audio_I2S0dl1_hd_Switch", Audio_I2S0dl1_Enum[0],
 		     Audio_I2S0dl1_hdoutput_Get, Audio_I2S0dl1_hdoutput_Set),
 	SOC_SINGLE_EXT("Audio IRQ1 CNT", SND_SOC_NOPM, 0, IRQ_MAX_RATE, 0,
 		       Audio_Irqcnt1_Get, Audio_Irqcnt1_Set),
+	SOC_SINGLE_BOOL_EXT("Audio_I2S0dl1_playback_state",
+		DEFAULT_PLAYBACK_STATE,
+		Audio_I2S0dl1_playback_status_Get,
+		Audio_I2S0dl1_playback_status_Set),
+	SND_SOC_BYTES_EXT("Audio_I2S0dl1_get_timestamp",
+		BYTES_OF_INT64, Audio_I2S0dl1_timestamp_Get,
+		Audio_I2S0dl1_timestamp_Set)
 };
 
 static struct snd_pcm_hardware mtk_I2S0dl1_hardware = {
@@ -229,10 +284,130 @@ static struct snd_pcm_hardware mtk_I2S0dl1_hardware = {
 	.fifo_size = 0,
 };
 
+static long long mtk_pcm_I2S0dl1_get_next_write_timestamp(void)
+{
+	kal_int32 HW_memory_index = 0;
+	kal_int32 HW_Cur_ReadIdx = 0;
+	kal_int32 Afe_consumed_bytes = 0;
+	kal_int32 u4DataRemained = 0;
+	struct afe_block_t *Afe_Block = NULL;
+	unsigned long flags = 0 ;
+	long long timestamp = 0;
+	long long timeForDataRemained = 0;
+	unsigned int u4AdjustDataRemainedSample = 0;
+	long tmp = 0;
+	int rate = 0;
+	kal_int32 ValMcuIrq1Mon = 0;
+
+	if (pI2S0dl1MemControl == NULL) {
+		return -1;
+	} else {
+		Afe_Block = &pI2S0dl1MemControl->rBlock;
+		if (Afe_Block == NULL)
+			return -1;
+	}
+
+	spin_lock_irqsave(&pI2S0dl1MemControl->substream_lock, flags);
+	pr_debug("%s Afe_Block->u4DMAReadIdx = 0x%x\n", __func__,
+		Afe_Block->u4DMAReadIdx);
+
+	if ((GetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_DL1) == true)
+					&& (I2S0dl1_substream != NULL)) {
+		HW_Cur_ReadIdx = Afe_Get_Reg(AFE_DL1_CUR);
+		ValMcuIrq1Mon = Afe_Get_Reg(AFE_IRQ1_MCU_CNT_MON);
+		timestamp = (long long)mtk_timer_get_cnt(6);
+
+		if (HW_Cur_ReadIdx == 0) {
+			pr_debug("[Auddrv] HW_Cur_ReadIdx == 0\n");
+			HW_Cur_ReadIdx = Afe_Block->pucPhysBufAddr;
+		}
+
+		HW_memory_index = (HW_Cur_ReadIdx - Afe_Block->pucPhysBufAddr);
+
+		if (HW_memory_index >= Afe_Block->u4DMAReadIdx)
+			Afe_consumed_bytes = HW_memory_index - Afe_Block->u4DMAReadIdx;
+		else {
+			Afe_consumed_bytes = Afe_Block->u4BufferSize + HW_memory_index
+				- Afe_Block->u4DMAReadIdx;
+		}
+		Afe_consumed_bytes = word_size_align(Afe_consumed_bytes);
+
+		u4DataRemained = Afe_Block->u4DataRemained - Afe_consumed_bytes;
+		spin_unlock_irqrestore(&pI2S0dl1MemControl->substream_lock, flags);
+
+		tmp = audio_bytes_to_frame(I2S0dl1_substream, u4DataRemained);
+		tmp = tmp - ValMcuIrq1Mon;
+		/* Interrupt period = 1/4 kernel buffer. */
+		/* ValMcuIrq1Mon : real remaided samples in current half buffer. */
+		/* u4DataRemained>>2(16tbit, 2-channels): Remained samples
+		  count by current pointer(still some samples in prefetch buffer)*/
+		/* if tmp < 0 , it means no extra data except this half buffer */
+		/* else there is still data and we can count  */
+		/*  <-copy_count->               |<------------IRQ------------>| */
+		/* |--------------|--------------|--------------|--------------| */
+		/*                                   |<--  ValMcuIrq1Mon  ---->| */
+		/*                                                               */
+		/*CASE1 : There is no data in another half buffer                */
+		/* |                             |   |<--  ValMcuIrq1Mon  ---->| */
+		/*                                                               */
+		/*CASE2 :                                                        */
+		/*   There is 1/4buffer(copy_count)data in another half buffer   */
+		/* |XXcopy_countXX|              |   |<--  ValMcuIrq1Mon  ---->| */
+		/*                                                               */
+		/*CASE3 :                                                        */
+		/*  There is 1/4buffer(2*copy_count)data in another half buffer  */
+		/* |XXcopy_countXX|XXcopy_countXX|   |<--  ValMcuIrq1Mon  ---->| */
+		/*                                                               */
+		u4AdjustDataRemainedSample = ValMcuIrq1Mon;
+		if (tmp >= 0) {
+			/*u4DataRemained larger than irq monitor, it mean there are*/
+			/*extra data , and need to add extra data                   */
+			while (tmp > 0) {
+				u4AdjustDataRemainedSample += copy_count;
+				tmp -= copy_count;
+			}
+		} else {
+			/*u4DataRemained less than irq monitor, check if the delta is */
+			/* only pre-fetch buffer(192 bytes), if not, need to calculate*/
+			/* real data by copy_count & the difference                   */
+			tmp = tmp + audio_bytes_to_frame(I2S0dl1_substream, 256) ;
+			while (tmp <= 0) {
+				if (u4AdjustDataRemainedSample < copy_count) {
+					u4AdjustDataRemainedSample = 0;
+					pr_err("%s avoid underflow ", __func__);
+					pr_err("set u4AdjustDataRemainedSample =0\n");
+					break;
+				}
+				u4AdjustDataRemainedSample -= copy_count;
+				tmp += copy_count;
+			}
+		}
+
+		rate = (int) I2S0dl1_substream->runtime->rate;
+
+		timeForDataRemained = GPT6_CLOCK_COUNT_PER_SEC * (long long)u4AdjustDataRemainedSample;
+		do_div(timeForDataRemained, (long long)rate);
+
+		pr_debug(
+			"mon=%d,rem=%d,adj=%d,timeRem=%lld,ts0=%lld,ts=%lld\n",
+			ValMcuIrq1Mon, u4DataRemained,
+			u4AdjustDataRemainedSample, timeForDataRemained,
+			timestamp, timestamp + timeForDataRemained);
+
+		timestamp += timeForDataRemained;
+		return timestamp;
+	}
+
+	/* should not happen. */
+	pr_err("%s: MEM path to DL1 isn't enable, get timestamp=-1", __func__);
+	spin_unlock_irqrestore(&pI2S0dl1MemControl->substream_lock, flags);
+	return 0x7FFFFFFFFFFFFFFFLL;
+}
+
 static int mtk_pcm_I2S0dl1_stop(struct snd_pcm_substream *substream)
 {
 	/* struct afe_block_t *Afe_Block = &(pI2S0dl1MemControl->rBlock); */
-
+	struct mt_pcm_i2s0Dl1_priv *priv = dev_get_drvdata(mDev);
 	pr_debug("%s\n", __func__);
 
 	irq_user_id = NULL;
@@ -242,6 +417,9 @@ static int mtk_pcm_I2S0dl1_stop(struct snd_pcm_substream *substream)
 	SetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_DL1, false);
 
 	ClearMemBlock(Soc_Aud_Digital_Block_MEM_DL1);
+	mCopyFlag = false;
+
+	priv->playback_state = false; /* playback state to false when stopped */
 
 	return 0;
 }
@@ -310,6 +488,7 @@ static int mtk_pcm_I2S0dl1_open(struct snd_pcm_substream *substream)
 {
 	int ret = 0;
 	struct snd_pcm_runtime *runtime = substream->runtime;
+	I2S0dl1_substream = substream;
 
 	mPlaybackDramState = false;
 
@@ -339,7 +518,10 @@ static int mtk_pcm_I2S0dl1_open(struct snd_pcm_substream *substream)
 
 static int mtk_pcm_I2S0dl1_close(struct snd_pcm_substream *substream)
 {
+	struct mt_pcm_i2s0Dl1_priv *priv = dev_get_drvdata(mDev);
 	pr_debug("%s\n", __func__);
+
+	I2S0dl1_substream = NULL;
 
 	if (is_irq_from_ext_module()) {
 		ext_sync_signal_lock();
@@ -387,7 +569,7 @@ static int mtk_pcm_I2S0dl1_close(struct snd_pcm_substream *substream)
 	AudDrv_Clk_Off();
 
 	vcore_dvfs(&vcore_dvfs_enable, true);
-
+	priv->playback_state = false; /* playback state to false when closed */
 	return 0;
 }
 
@@ -481,7 +663,7 @@ static int mtk_pcm_I2S0dl1_prepare(struct snd_pcm_substream *substream)
 static int mtk_pcm_I2S0dl1_start(struct snd_pcm_substream *substream)
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
-
+	struct mt_pcm_i2s0Dl1_priv *priv = dev_get_drvdata(mDev);
 	pr_debug("%s\n", __func__);
 
 	/* here to set interrupt */
@@ -496,7 +678,7 @@ static int mtk_pcm_I2S0dl1_start(struct snd_pcm_substream *substream)
 	SetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_DL1, true);
 
 	EnableAfe(true);
-
+	priv->playback_state = true; /* set playback true when started playing */
 	return 0;
 }
 
@@ -519,6 +701,12 @@ static int mtk_pcm_I2S0dl1_copy(struct snd_pcm_substream *substream,
 				void __user *dst, unsigned long count)
 {
 	vcore_dvfs(&vcore_dvfs_enable, false);
+
+	if (!mCopyFlag) {
+		copy_count = audio_bytes_to_frame(substream, count);
+		mCopyFlag = true;
+	}
+
 	return mtk_memblk_copy(substream, channel, pos, dst, count,
 			       pI2S0dl1MemControl,
 			       Soc_Aud_Digital_Block_MEM_DL1);
@@ -563,6 +751,7 @@ static const struct snd_soc_component_driver mtk_I2S0dl1_soc_component = {
 
 static int mtk_I2S0dl1_probe(struct platform_device *pdev)
 {
+	struct mt_pcm_i2s0Dl1_priv *priv;
 	pr_debug("%s\n", __func__);
 
 	pdev->dev.coherent_dma_mask = DMA_BIT_MASK(32);
@@ -572,6 +761,16 @@ static int mtk_I2S0dl1_probe(struct platform_device *pdev)
 	if (pdev->dev.of_node)
 		dev_set_name(&pdev->dev, "%s", MT_SOC_I2S0DL1_PCM);
 	pdev->name = pdev->dev.kobj.name;
+
+	priv = devm_kzalloc(&pdev->dev, sizeof(struct mt_pcm_i2s0Dl1_priv), GFP_KERNEL);
+	if (unlikely(!priv)) {
+		pr_err("%s failed to allocate private data\n", __func__);
+		return -ENOMEM;
+	}
+
+	priv->playback_state = DEFAULT_PLAYBACK_STATE;
+
+	dev_set_drvdata(&pdev->dev, priv);
 
 	pr_debug("%s: dev name %s\n", __func__, dev_name(&pdev->dev));
 
