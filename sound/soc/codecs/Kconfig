@@ -181,6 +181,7 @@ config SND_SOC_ALL_CODECS
 	select SND_SOC_TSCS42XX if I2C
 	select SND_SOC_TSCS454 if I2C
 	select SND_SOC_TS3A227E if I2C
+	select SND_SOC_TAS5805M if I2C
 	select SND_SOC_TWL4030 if TWL4030_CORE
 	select SND_SOC_TWL6040 if TWL6040_CORE
 	select SND_SOC_UDA134X
@@ -1079,6 +1080,12 @@ config SND_SOC_TSCS454
 	select REGMAP_I2C
 	help
 	  Add support for Tempo Semiconductor's TSCS454 audio CODEC.
+
+config SND_SOC_TAS5805M
+	tristate "Texas Instruments TAS5805M CODEC"
+	depends on I2C
+	help
+	    This add support for TAS5805M codec chips.
 
 config SND_SOC_TWL4030
 	select MFD_TWL4030_AUDIO
