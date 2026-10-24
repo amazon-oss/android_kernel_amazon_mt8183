@@ -54,6 +54,7 @@ static struct snd_dma_buffer Dl1I2S0_Playback_dma_buf;
 static unsigned int mPlaybackDramState;
 
 static bool vcore_dvfs_enable;
+extern int mt_aud_i2s1_bit_width(void);
 
 /*
  *    function implementation
@@ -72,6 +73,7 @@ static unsigned int irq1_cnt;
 static struct device *mDev;
 
 const char *const I2S0dl1_HD_output[] = {"Off", "On"};
+bool mI21SWLen;
 
 static const struct soc_enum Audio_I2S0dl1_Enum[] = {
 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(I2S0dl1_HD_output), I2S0dl1_HD_output),
@@ -324,6 +326,11 @@ static int mtk_pcm_I2S0dl1_prepare(struct snd_pcm_substream *substream)
 {
 	struct snd_pcm_runtime *runtime = substream->runtime;
 	bool mI2SWLen;
+
+	if (mt_aud_i2s1_bit_width()){
+		mI21SWLen = Soc_Aud_I2S_WLEN_WLEN_32BITS;
+	} else
+		mI21SWLen = Soc_Aud_I2S_WLEN_WLEN_16BITS;
 
 	pr_debug("%s: mPrepareDone = %d, format = %d, sample rate = %d\n",
 		__func__, mPrepareDone, runtime->format,

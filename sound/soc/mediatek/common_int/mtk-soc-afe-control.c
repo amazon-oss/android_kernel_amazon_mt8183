@@ -1359,7 +1359,7 @@ bool SetI2SDacOut(unsigned int SampleRate, bool lowjitter, bool I2SWLen)
 	unsigned int Audio_I2S_Dac = 0;
 
 	/* force use 32bit for speaker codec */
-	I2SWLen = Soc_Aud_I2S_WLEN_WLEN_32BITS;
+	/* I2SWLen = Soc_Aud_I2S_WLEN_WLEN_32BITS; */
 
 	CleanPreDistortion();
 	SetDLSrc2(SampleRate);

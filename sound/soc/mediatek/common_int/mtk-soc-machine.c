@@ -98,6 +98,12 @@ int mt_aud_i2s2_bit_width(void)
 }
 EXPORT_SYMBOL(mt_aud_i2s2_bit_width);
 
+int mt_aud_i2s1_bit_width(void)
+{
+	return 0;
+}
+EXPORT_SYMBOL(mt_aud_i2s1_bit_width);
+
 #ifdef CONFIG_DEBUG_FS
 #include <linux/debugfs.h>
 
