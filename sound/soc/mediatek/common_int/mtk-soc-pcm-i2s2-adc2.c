@@ -185,8 +185,13 @@ static int mtk_i2s2_adc2_alsa_stop(struct snd_pcm_substream *substream)
 static snd_pcm_uframes_t
 mtk_i2s2_adc2_pcm_pointer(struct snd_pcm_substream *substream)
 {
-	return get_mem_frame_index(substream, I2S2_ADC2_Control_context,
-				   Soc_Aud_Digital_Block_MEM_VUL_DATA2);
+	kal_int32 HW_Cur_ReadIdx = 0;
+	kal_int32 HW_memory_index = 0;
+
+	HW_Cur_ReadIdx = word_size_align(Afe_Get_Reg(AFE_VUL_D2_CUR));
+	HW_memory_index = (HW_Cur_ReadIdx - I2S2_ADC2_Control_context->rBlock.pucPhysBufAddr);
+
+	return bytes_to_frames(substream->runtime, HW_memory_index);
 }
 
 static int mtk_i2s2_adc2_pcm_hw_params(struct snd_pcm_substream *substream,
@@ -297,9 +302,13 @@ static int mtk_i2s2_adc2_pcm_copy(struct snd_pcm_substream *substream,
 				  void __user *buf,
 				  unsigned long bytes)
 {
-	return mtk_memblk_copy(substream, channel, pos, buf, bytes,
-			       I2S2_ADC2_Control_context,
-			       Soc_Aud_Digital_Block_MEM_VUL_DATA2);
+	struct snd_pcm_runtime *runtime = substream->runtime;
+
+	if (copy_to_user(buf, runtime->dma_area + pos +
+			 channel * (runtime->dma_bytes / runtime->channels),
+			 bytes))
+		return -EFAULT;
+	return 0;
 }
 
 static int mtk_i2s_adc2_pcm_silence(struct snd_pcm_substream *substream,

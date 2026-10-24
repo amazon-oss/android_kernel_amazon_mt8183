@@ -161,8 +161,13 @@ static int mtk_dl1_awb_alsa_stop(struct snd_pcm_substream *substream)
 static snd_pcm_uframes_t
 mtk_dl1_awb_pcm_pointer(struct snd_pcm_substream *substream)
 {
-	return get_mem_frame_index(substream, Dl1_AWB_Control_context,
-				   Soc_Aud_Digital_Block_MEM_AWB);
+	kal_int32 HW_Cur_ReadIdx = 0;
+	kal_int32 HW_memory_index = 0;
+
+	HW_Cur_ReadIdx = word_size_align(Afe_Get_Reg(AFE_AWB_CUR));
+	HW_memory_index = (HW_Cur_ReadIdx - Dl1_AWB_Control_context->rBlock.pucPhysBufAddr);
+
+	return bytes_to_frames(substream->runtime, HW_memory_index);
 }
 
 static int mtk_dl1_awb_pcm_hw_params(struct snd_pcm_substream *substream,
@@ -268,15 +273,6 @@ static int mtk_dl1_awb_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
 	return -EINVAL;
 }
 
-static int mtk_dl1_awb_pcm_copy(struct snd_pcm_substream *substream,
-				int channel, unsigned long pos,
-				void __user *dst, unsigned long count)
-{
-	return mtk_memblk_copy(substream, channel, pos, dst, count,
-			       Dl1_AWB_Control_context,
-			       Soc_Aud_Digital_Block_MEM_AWB);
-}
-
 static int mtk_capture_pcm_silence(struct snd_pcm_substream *substream,
 				   int channel,
 				   unsigned long pos,
@@ -303,7 +299,6 @@ static struct snd_pcm_ops mtk_dl1_awb_ops = {
 	.prepare = mtk_dl1_awb_pcm_prepare,
 	.trigger = mtk_dl1_awb_pcm_trigger,
 	.pointer = mtk_dl1_awb_pcm_pointer,
-	.copy_user = mtk_dl1_awb_pcm_copy,
 	.fill_silence = mtk_capture_pcm_silence,
 	.page = mtk_dl1_capture_pcm_page,
 };
