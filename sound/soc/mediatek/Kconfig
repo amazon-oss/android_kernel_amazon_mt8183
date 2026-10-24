@@ -329,6 +329,13 @@ config SND_SOC_MTK_SRAM
 	  Select Y if you use this SRAM management.
 	  If unsure select "N".
 
+config SND_PAM8908_HP_AMP
+	bool "PAM8908JER HEADPHONE AMP"
+	default n
+	help
+	  If you say Y, enable PAM8908JER HEADPHONE AMP.
+	  This is headphone amp.
+
 config MTK_SND_SOC_CODEC
 	string "String for Mediatek audio codec"
 	help

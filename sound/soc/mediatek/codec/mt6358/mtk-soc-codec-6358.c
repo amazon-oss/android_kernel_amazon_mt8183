@@ -4243,19 +4243,122 @@ static int Ext_Speaker_Amp_Get(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
-static int Ext_Speaker_Amp_Set(struct snd_kcontrol *kcontrol,
-			       struct snd_ctl_elem_value *ucontrol)
+static int Ext_Speaker_Amp_Set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
 {
-	if (ucontrol->value.integer.value[0]) {
-		Ext_Speaker_Amp_Change(true);
-		mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] =
-			ucontrol->value.integer.value[0];
+	int retval;
+	pr_debug("%s() switch = %ld\n ", __func__, ucontrol->value.integer.value[0]);
+	if (strcmp(CONFIG_ARCH_MTK_PROJECT, "maverick") == 0 ||
+	    strcmp(CONFIG_ARCH_MTK_PROJECT, "trona") == 0) {
+		retval = AudDrv_GPIO_EXT_SPK_AMP_Select(ucontrol->value.integer.value[0],
+		mCodec_data->ana_gain[ANA_GAIN_EXT_SPK_AMP]);
+		if (retval == 0)
+			mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] =
+				ucontrol->value.integer.value[0];
 	} else {
-		mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] =
-			ucontrol->value.integer.value[0];
-		Ext_Speaker_Amp_Change(false);
+		if (ucontrol->value.integer.value[0]) {
+			Ext_Speaker_Amp_Change(true);
+			mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] =
+				ucontrol->value.integer.value[0];
+		} else {
+			mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP] =
+				ucontrol->value.integer.value[0];
+			Ext_Speaker_Amp_Change(false);
+		}
 	}
 	return 0;
+}
+
+static int Ext_Speaker_Amp_Gain_Get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+{
+	pr_debug("%s()\n", __func__);
+	ucontrol->value.integer.value[0] =
+	    mCodec_data->ana_gain[ANA_GAIN_EXT_SPK_AMP];
+	return 0;
+}
+
+static int Ext_Speaker_Amp_Gain_Set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+{
+	int retval = 0;
+	pr_debug("%s() gain = %ld\n ", __func__, ucontrol->value.integer.value[0]);
+	if (mCodec_data->dev_power[ANA_DEV_OUT_EXTSPKAMP])
+		retval = AudDrv_GPIO_EXT_SPK_AMP_Select(true, mCodec_data->ana_gain[ANA_GAIN_EXT_SPK_AMP]);
+	if (retval == 0)
+		mCodec_data->ana_gain[ANA_GAIN_EXT_SPK_AMP] = ucontrol->value.integer.value[0];
+	return retval;
+}
+
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+static void Ext_Headphone_Amp_Change(bool enable)
+{
+	pr_debug("%s enable = %d\n", __func__, enable);
+
+	if (enable) {
+		pr_debug("%s ON set GPIO\n", __func__);
+		AudDrv_GPIO_EXTHPAMP_Select(true);
+		usleep_range(5*1000, 20*1000);
+	} else {
+		pr_debug("%s OFF set GPIO\n", __func__);
+		AudDrv_GPIO_EXTHPAMP_Select(false);
+	}
+}
+#endif
+
+static int Ext_Headphone_Amp_Get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+{
+	pr_debug("%s()\n", __func__);
+	ucontrol->value.integer.value[0] =
+	    mCodec_data->dev_power[ANA_DEV_OUT_EXTHPAMP];
+	return 0;
+}
+
+static int Ext_Headphone_Amp_Set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+{
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+	mutex_lock(&Ana_Ctrl_Mutex);
+
+	pr_debug("%s()\n", __func__);
+	if ((ucontrol->value.integer.value[0] == true) &&
+	    (mCodec_data->dev_power[ANA_DEV_OUT_EXTHPAMP] == false)) {
+		Ext_Headphone_Amp_Change(ucontrol->value.integer.value[0]);
+		mCodec_data->dev_power[ANA_DEV_OUT_EXTHPAMP] =
+		    ucontrol->value.integer.value[0];
+	} else if ((ucontrol->value.integer.value[0] == false) &&
+		(mCodec_data->dev_power[ANA_DEV_OUT_EXTHPAMP] ==
+		    true)) {
+		mCodec_data->dev_power[ANA_DEV_OUT_EXTHPAMP] =
+		    ucontrol->value.integer.value[0];
+		Ext_Headphone_Amp_Change(ucontrol->value.integer.value[0]);
+	}
+	mutex_unlock(&Ana_Ctrl_Mutex);
+	return 0;
+#else
+	int retval;
+	pr_debug("%s() switch = %ld\n ", __func__, ucontrol->value.integer.value[0]);
+	retval = AudDrv_GPIO_EXT_HP_AMP_Select(ucontrol->value.integer.value[0],
+		mCodec_data->ana_gain[ANA_GAIN_EXT_HP_AMP]);
+	if (retval == 0)
+		mCodec_data->dev_power[ANA_DEV_OUT_EXTHPAMP] = ucontrol->value.integer.value[0];
+	return retval;
+#endif
+}
+
+static int Ext_Headphone_Amp_Gain_Get(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+{
+	pr_debug("%s()\n", __func__);
+	ucontrol->value.integer.value[0] =
+	    mCodec_data->ana_gain[ANA_GAIN_EXT_HP_AMP];
+	return 0;
+}
+
+static int Ext_Headphone_Amp_Gain_Set(struct snd_kcontrol *kcontrol, struct snd_ctl_elem_value *ucontrol)
+{
+	int retval = 0;
+	pr_debug("%s() gain = %ld\n ", __func__, ucontrol->value.integer.value[0]);
+	if (mCodec_data->dev_power[ANA_DEV_OUT_EXTHPAMP])
+		retval = AudDrv_GPIO_EXT_HP_AMP_Select(true, mCodec_data->ana_gain[ANA_GAIN_EXT_HP_AMP]);
+	if (retval == 0)
+		mCodec_data->ana_gain[ANA_GAIN_EXT_HP_AMP] = ucontrol->value.integer.value[0];
+	return retval;
 }
 
 static void Receiver_Speaker_Switch_Change(bool enable)
@@ -4688,6 +4791,12 @@ static const char *const DAC_DL_PGA_Speaker_GAIN[] = {
 	"-1Db", "-2Db", "-3Db",
 	"-4Db", "-5Db", "-6Db", "-7Db", "-8Db", "-9Db", "-10Db", "-40Db"
 };
+
+/* ext amp use */
+static const char *const EXT_SPK_AMP_GAIN[] = { "11dB", "14dB" };
+
+/* ext hp amp use */
+static const char *const EXT_HP_AMP_GAIN[] = { "0dB", "6dB" };
 
 /* static const char *Voice_Mux_function[] = {"Voice", "Speaker"}; */
 
@@ -5244,7 +5353,12 @@ static const struct soc_enum Audio_DL_Enum[] = {
 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(amp_function), amp_function),
 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(amp_function), amp_function),
 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(dctrim_control_state),
-	dctrim_control_state)
+	dctrim_control_state),
+	// for EXT AMP, power/volume of SPK/HP path
+	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(amp_function), amp_function),
+	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(EXT_SPK_AMP_GAIN), EXT_SPK_AMP_GAIN),
+	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(amp_function), amp_function),
+	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(EXT_HP_AMP_GAIN), EXT_HP_AMP_GAIN)
 };
 
 static const struct snd_kcontrol_new mt6358_snd_controls[] = {
@@ -5272,9 +5386,6 @@ static const struct snd_kcontrol_new mt6358_snd_controls[] = {
 		     Lineout_PGAL_Get, Lineout_PGAL_Set),
 	SOC_ENUM_EXT("AUD_CLK_BUF_Switch", Audio_DL_Enum[10],
 		     Aud_Clk_Buf_Get, Aud_Clk_Buf_Set),
-	SOC_ENUM_EXT("Ext_Speaker_Amp_Switch", Audio_DL_Enum[11],
-		     Ext_Speaker_Amp_Get,
-		     Ext_Speaker_Amp_Set),
 	SOC_ENUM_EXT("Receiver_Speaker_Switch", Audio_DL_Enum[11],
 		     Receiver_Speaker_Switch_Get,
 		     Receiver_Speaker_Switch_Set),
@@ -5299,6 +5410,18 @@ static const struct snd_kcontrol_new mt6358_snd_controls[] = {
 		     hp_plugged_in_get, hp_plugged_in_set),
 	SOC_SINGLE_EXT("Audio_MIC_Mode", SND_SOC_NOPM, 0, 6, 0,
 		       Audio_MIC_Mode_Get, Audio_MIC_Mode_Set),
+	SOC_ENUM_EXT("Ext_Speaker_Amp_Switch", Audio_DL_Enum[14],
+		     Ext_Speaker_Amp_Get,
+		     Ext_Speaker_Amp_Set),
+	SOC_ENUM_EXT("Ext_Speaker_Amp_Gain", Audio_DL_Enum[15],
+		     Ext_Speaker_Amp_Gain_Get,
+		     Ext_Speaker_Amp_Gain_Set),
+	SOC_ENUM_EXT("Ext_Headphone_Amp_Switch", Audio_DL_Enum[16],
+		     Ext_Headphone_Amp_Get,
+		     Ext_Headphone_Amp_Set),
+	SOC_ENUM_EXT("Ext_Headphone_Amp_Gain", Audio_DL_Enum[17],
+		     Ext_Headphone_Amp_Gain_Get,
+		     Ext_Headphone_Amp_Gain_Set),
 #ifdef ANALOG_HPTRIM
 	SOC_ENUM_EXT("Disable Analog DC Compensation", Audio_DL_Enum[0],
 		     disable_pmic_dctrim_get,
@@ -7682,6 +7805,8 @@ void InitCodecDefault(void)
 	mCodec_data->ana_gain[ANA_GAIN_HPOUTR] = 8;
 	mCodec_data->ana_gain[ANA_GAIN_HSOUTL] = 8;
 	mCodec_data->ana_gain[ANA_GAIN_HSOUTR] = 8;
+	mCodec_data->ana_gain[ANA_GAIN_EXT_SPK_AMP] = 1;
+	mCodec_data->ana_gain[ANA_GAIN_EXT_HP_AMP] = 0;
 
 	mCodec_data->ana_mux[AUDIO_ANALOG_MUX_IN_MIC1] =
 		AUDIO_ANALOG_AUDIOANALOG_INPUT_PREAMP;

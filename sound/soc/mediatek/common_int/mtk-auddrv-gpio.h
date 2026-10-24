@@ -54,6 +54,20 @@
  *****************************************************************************/
 #include <linux/gpio.h>
 
+// macros defined for EXT AMP
+#define EXT_AMP_CTRL0_BIT (0x1 << 0)
+#define EXT_AMP_CTRL1_BIT (0x1 << 1)
+#define EXT_AMP_CTRL_MASK (0xF)
+
+#define GPIO_EXT_AMP_ON(base)        (base)
+#define GPIO_EXT_AMP_OFF(base)       (base + 1)
+#define GPIO_EXT_AMP_CTRL0_ON(base)  (base + 2)
+#define GPIO_EXT_AMP_CTRL0_OFF(base) (base + 3)
+#define GPIO_EXT_AMP_CTRL1_ON(base)  (base + 4)
+#define GPIO_EXT_AMP_CTRL1_OFF(base) (base + 5)
+#define GPIO_EXT_AMP_CTRLP_ON(base)  (base + 6)
+#define GPIO_EXT_AMP_CTRLP_OFF(base) (base + 7)
+
 void AudDrv_GPIO_probe(void *dev);
 
 int AudDrv_GPIO_Request(bool _enable, enum soc_aud_digital_block _usage);
@@ -65,8 +79,13 @@ int AudDrv_GPIO_TDM_Select(int mode);
 int AudDrv_GPIO_I2S_Select(int bEnable);
 int AudDrv_GPIO_EXTAMP_Select(int bEnable, int mode);
 int AudDrv_GPIO_EXTAMP2_Select(int bEnable, int mode);
+int AudDrv_GPIO_EXT_SPK_AMP_Select(int bEnable, int mode);
+int AudDrv_GPIO_EXT_HP_AMP_Select(int bEnable, int mode);
 int AudDrv_GPIO_RCVSPK_Select(int bEnable);
 int AudDrv_GPIO_HPDEPOP_Select(int bEnable);
 
 int audio_drv_gpio_aud_clk_pull(bool high);
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+int AudDrv_GPIO_EXTHPAMP_Select(int bEnable);
+#endif
 #endif

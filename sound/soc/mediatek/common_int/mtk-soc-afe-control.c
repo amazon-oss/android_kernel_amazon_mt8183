@@ -1645,7 +1645,17 @@ bool SetI2SDacEnable(bool bEnable)
 		}
 	}
 
+#ifdef CONFIG_SND_PAM8908_HP_AMP
+	if (!mt_soc_i2s1_clk_always_on() ) {
+		AudDrv_GPIO_Request(bEnable, Soc_Aud_Digital_Block_ADDA_DL);
+	} else {
+		if(bEnable == true) {
+			AudDrv_GPIO_Request(bEnable, Soc_Aud_Digital_Block_ADDA_DL);
+		}
+	}
+#else
 	AudDrv_GPIO_Request(bEnable, Soc_Aud_Digital_Block_ADDA_DL);
+#endif
 
 	return true;
 }
