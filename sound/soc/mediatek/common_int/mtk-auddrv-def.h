@@ -130,6 +130,7 @@
 #define MT_SOC_ANC_NAME "mt-soc-anc-driver"
 #define MT_SOC_ANC_RECORD_DAI_NAME "mt-soc-anc-record-dai-driver"
 #define MT_SOC_OFFLOAD_PLAYBACK_DAI_NAME "mt-soc-offload-playback-dai-driver"
+#define MT_SOC_AP_DMIC_DAI_NAME "mt-soc-ap-dmic-dai-driver"
 
 /* platform name */
 #define MT_SOC_DL1_PCM "mt-soc-dl1-pcm"
@@ -177,6 +178,7 @@
 #define MT_SOC_MOD_DAI_PCM "mt-soc-MODDAI-pcm"
 #define MT_SOC_ANC_PCM "mt-soc-anc-pcm"
 #define MT_SOC_PLAYBACK_OFFLOAD "mt-soc-playback-offload"
+#define MT_SOC_AP_DMIC_PCM  "mt-soc-ap-dmic-pcm"
 
 /* codec dai name */
 #define MT_SOC_CODEC_TXDAI_NAME "mt-soc-codec-tx-dai"
@@ -270,5 +272,6 @@
 #define MT_SOC_OFFLOAD_STREAM_NAME "Offload_Playback"
 #define MT_SOC_ANC_STREAM_NAME "ANC_Playback"
 #define MT_SOC_ANC_RECORD_STREAM_NAME "ANC_Record"
+#define MT_SOC_AP_DMIC_STREAM_NAME "Ap_Dmic_Capture"
 
 #endif

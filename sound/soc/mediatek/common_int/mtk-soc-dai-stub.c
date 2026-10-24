@@ -843,6 +843,18 @@ static struct snd_soc_dai_driver mtk_dai_stub_dai[] = {
 		.ops = &mtk_dai_stub_ops,
 	},
 #endif
+	{
+		.capture = {
+			.stream_name = MT_SOC_AP_DMIC_STREAM_NAME,
+			.rates = SOC_HIGH_USE_RATE,
+			.formats = SND_SOC_ADV_MT_FMTS,
+			.channels_min = 1,
+			.channels_max = 2,
+			.rate_min = 8000,
+			.rate_max = 260000,
+		},
+		.name = MT_SOC_AP_DMIC_DAI_NAME,
+	},
 };
 
 static const struct snd_soc_component_driver mt_dai_component = {

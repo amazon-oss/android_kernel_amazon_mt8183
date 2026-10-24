@@ -380,7 +380,7 @@ enum audio_sdm_level {
 #define AFE_I2S_CON4                (AFE_BASE + 0x09f8)
 #define AFE_ADDA6_TOP_CON0          (AFE_BASE + 0x0a80)
 #define AFE_ADDA6_UL_SRC_CON0       (AFE_BASE + 0x0a84)
-#define AFE_ADD6_UL_SRC_CON1        (AFE_BASE + 0x0a88)
+#define AFE_ADDA6_UL_SRC_CON1        (AFE_BASE + 0x0a88)
 #define AFE_ADDA6_SRC_DEBUG         (AFE_BASE + 0x0a8c)
 #define AFE_ADDA6_SRC_DEBUG_MON0    (AFE_BASE + 0x0a90)
 #define AFE_ADDA6_ULCF_CFG_02_01    (AFE_BASE + 0x0aa0)

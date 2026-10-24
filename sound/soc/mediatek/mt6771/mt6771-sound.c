@@ -822,8 +822,8 @@ void Afe_Log_Print(void)
 		Afe_Get_Reg(AFE_ADDA6_TOP_CON0));
 	pr_debug("AFE_ADDA6_UL_SRC_CON0 = 0x%x\n",
 		Afe_Get_Reg(AFE_ADDA6_UL_SRC_CON0));
-	pr_debug("AFE_ADD6_UL_SRC_CON1 = 0x%x\n",
-		Afe_Get_Reg(AFE_ADD6_UL_SRC_CON1));
+	pr_debug("AFE_ADDA6_UL_SRC_CON1 = 0x%x\n",
+		Afe_Get_Reg(AFE_ADDA6_UL_SRC_CON1));
 	pr_debug("AFE_ADDA6_SRC_DEBUG = 0x%x\n",
 		Afe_Get_Reg(AFE_ADDA6_SRC_DEBUG));
 	pr_debug("AFE_ADDA6_SRC_DEBUG_MON0 = 0x%x\n",
@@ -2876,8 +2876,8 @@ ssize_t AudDrv_Reg_Dump(char *buffer, int size)
 		       Afe_Get_Reg(AFE_ADDA6_TOP_CON0));
 	n += scnprintf(buffer + n, size - n, "AFE_ADDA6_UL_SRC_CON0 = 0x%x\n",
 		       Afe_Get_Reg(AFE_ADDA6_UL_SRC_CON0));
-	n += scnprintf(buffer + n, size - n, "AFE_ADD6_UL_SRC_CON1 = 0x%x\n",
-		       Afe_Get_Reg(AFE_ADD6_UL_SRC_CON1));
+	n += scnprintf(buffer + n, size - n, "AFE_ADDA6_UL_SRC_CON1 = 0x%x\n",
+		       Afe_Get_Reg(AFE_ADDA6_UL_SRC_CON1));
 	n += scnprintf(buffer + n, size - n, "AFE_ADDA6_SRC_DEBUG = 0x%x\n",
 		       Afe_Get_Reg(AFE_ADDA6_SRC_DEBUG));
 	n += scnprintf(buffer + n, size - n,
@@ -3464,44 +3464,97 @@ static int set_rch_dc_compensation(int value)
 	return 0;
 }
 
+int set_ap_dmic_vul2(bool enable)
+{
+
+		pr_warn("%s(), enable = %d\n", __func__, enable);
+
+		if (enable) {
+			if (GetMemoryPathEnable(Soc_Aud_Digital_Block_ADDA_UL2)) {
+				set_adc2_enable(false);
+
+				// Set sample rate(16K)
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1 << 17, 0x7 << 17);
+
+				// Turns on digital microphone for channel 1 and channel 2
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x3 << 21, 0x3 << 21);
+
+				// Select SDM 3-level mode (DMIC)
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1 << 1, 0x1 << 1);
+
+				// Turns on uplink SRC
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1, 0x1);
+
+				// Set ch1/ch2 digital mic low power mode : 1.625M
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1 << 14, 0x3 << 14);
+
+				// Set digmic input mode : 1.625M
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1 << 5, 0x1 << 5);
+
+
+				// AFE_ADDA6_FIFO_AUTO_RST
+				Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x0 << 13, 0x1 << 13);
+
+				// afe_adda6_ckdiv_rst
+				Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x0 << 14, 0x1 << 14);
+
+				set_adc2_enable(true);
+
+				/* Add for DMIC FIFO input */
+				// ul_fifo_digmic_wdata_testen
+				//Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x1 << 4, 0x1 << 4);
+				// ul_fifo_digmic_testin
+				//Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x3 << 5, 0x3 << 5);
+			}
+		}
+
+	return 0;
+}
+
+
 static int set_ap_dmic(bool enable)
 {
-	pr_info("%s(), enable = %d\n", __func__, enable);
+		pr_warn("%s(), enable = %d\n", __func__, enable);
 
-	if (enable) {
-		if (GetMemoryPathEnable(Soc_Aud_Digital_Block_ADDA_UL2)) {
-			set_adc2_enable(false);
+		if (enable) {
+			if (GetMemoryPathEnable(Soc_Aud_Digital_Block_ADDA_UL2)) {
+				set_adc2_enable(false);
 
-			/* Set sample rate(48K) */
-			Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0,
-				    0x3 << 17, 0x7 << 17);
+				// Set sample rate(16K)
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1 << 17, 0x7 << 17);
 
-			/* Turns on digital mic  for channel 1 and channel 2 */
-			Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0,
-				    0x3 << 21, 0x3 << 21);
+				// Turns on digital microphone for channel 1 and channel 2
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x3 << 21, 0x3 << 21);
 
-			/* Select SDM 3-level mode (DMIC) */
-			Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1 << 1, 0x1 << 1);
+				// Select SDM 3-level mode (DMIC)
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1 << 1, 0x1 << 1);
 
-			/* Turns on uplink SRC */
-			Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1, 0x1);
+				// Turns on uplink SRC
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1, 0x1);
 
-			/* Set ch1/ch2 digital mic low power mode : 3.25M */
-			Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0,
-				    0x0 << 14, 0x3 << 14);
+				// Set ch1/ch2 digital mic low power mode : 1.625M
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1 << 14, 0x3 << 14);
 
-			/* Set digmic input mode : 3.25M */
-			Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x0 << 5, 0x1 << 5);
+				// Set digmic input mode : 1.625M
+				Afe_Set_Reg(AFE_ADDA6_UL_SRC_CON0, 0x1 << 5, 0x1 << 5);
 
-			/* AFE_ADDA6_FIFO_AUTO_RST */
-			Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x0 << 13, 0x1 << 13);
 
-			/* afe_adda6_ckdiv_rst */
-			Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x0 << 14, 0x1 << 14);
+				// AFE_ADDA6_FIFO_AUTO_RST
+				Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x0 << 13, 0x1 << 13);
 
-			set_adc2_enable(true);
+				// afe_adda6_ckdiv_rst
+				Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x0 << 14, 0x1 << 14);
+
+				set_adc2_enable(true);
+
+				/* Add for DMIC FIFO input */
+				// ul_fifo_digmic_wdata_testen
+				//Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x1 << 4, 0x1 << 4);
+				// ul_fifo_digmic_testin
+				//Afe_Set_Reg(AFE_ADDA_UL_DL_CON0, 0x3 << 5, 0x3 << 5);
+			}
 		}
-	}
+
 	return 0;
 }
 
