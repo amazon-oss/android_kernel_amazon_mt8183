@@ -178,6 +178,7 @@ config SND_SOC_ALL_CODECS
 	select SND_SOC_TLV320AIC3X if I2C
 	select SND_SOC_TPA6130A2 if I2C
 	select SND_SOC_TLV320DAC33 if I2C
+	select SND_SOC_TLV320ADC5140 if I2C
 	select SND_SOC_TSCS42XX if I2C
 	select SND_SOC_TSCS454 if I2C
 	select SND_SOC_TS3A227E if I2C
@@ -1080,6 +1081,13 @@ config SND_SOC_TSCS454
 	select REGMAP_I2C
 	help
 	  Add support for Tempo Semiconductor's TSCS454 audio CODEC.
+
+config SND_SOC_TLV320ADC5140
+	tristate "Texas Instruments TLV320ADC5140 CODEC"
+	depends on I2C
+	help
+	    This add support for upto two TLV320ADC5140 codec chips.
+	    Each chip has 4 channels. Total 8 channels.
 
 config SND_SOC_TAS5805M
 	tristate "Texas Instruments TAS5805M CODEC"
