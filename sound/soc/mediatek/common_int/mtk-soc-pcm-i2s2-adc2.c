@@ -48,6 +48,7 @@
 #include "mtk-soc-afe-control.h"
 #include "mtk-soc-pcm-common.h"
 #include "mtk-soc-pcm-platform.h"
+#include "mtk-auddrv-gpio.h"
 
 static struct afe_mem_control_t *I2S2_ADC2_Control_context;
 static struct snd_dma_buffer *Adc2_Capture_dma_buf;
@@ -88,11 +89,33 @@ static void StopAudioI2S2adc2Hardware(struct snd_pcm_substream *substream)
 	irq_remove_user(
 		substream,
 		irq_request_number(Soc_Aud_Digital_Block_MEM_VUL_DATA2));
+
+	/* 4-mic setting*/
+	if (substream->runtime->channels > 2) {
+		SetIntfConnection(Soc_Aud_InterCon_DisConnect,
+			Soc_Aud_AFE_IO_Block_I2S2, Soc_Aud_AFE_IO_Block_MEM_VUL);
+		SetIntfConnection(Soc_Aud_InterCon_DisConnect,
+			Soc_Aud_AFE_IO_Block_I2S2_2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+	} else {
+		SetIntfConnection(Soc_Aud_InterCon_DisConnect,
+			Soc_Aud_AFE_IO_Block_I2S2_2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+	}
+	/* here to close APLL */
+	if (!mtk_soc_always_hd) {
+		DisableAPLLTunerbySampleRate(substream->runtime->rate);
+		DisableALLbySampleRate(substream->runtime->rate);
+	}
+	/* disable I2S2 pin */
+	AudDrv_GPIO_EXTADC_Select(0);
+
 }
 
 static void StartAudioI2S2ADC2Hardware(struct snd_pcm_substream *substream)
 {
 	pr_debug("+StartAudioI2S2ADC2Hardware\n");
+
+	/* enable I2S2 pin */
+	AudDrv_GPIO_EXTADC_Select(1);
 
 	if (substream->runtime->format == SNDRV_PCM_FORMAT_S32_LE ||
 	    substream->runtime->format == SNDRV_PCM_FORMAT_U32_LE) {
@@ -109,8 +132,40 @@ static void StartAudioI2S2ADC2Hardware(struct snd_pcm_substream *substream)
 			Soc_Aud_Digital_Block_MEM_VUL_DATA2, AFE_WLEN_16_BIT);
 	}
 
+	/* 4-mic setting*/
+	if (substream->runtime->channels > 2) {
+		SetIntfConnection(Soc_Aud_InterCon_Connection,
+			Soc_Aud_AFE_IO_Block_I2S2, Soc_Aud_AFE_IO_Block_MEM_VUL);
+		SetIntfConnection(Soc_Aud_InterCon_Connection,
+			Soc_Aud_AFE_IO_Block_I2S2_2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+
+		if (substream->runtime->format == SNDRV_PCM_FORMAT_S32_LE ||
+			substream->runtime->format == SNDRV_PCM_FORMAT_U32_LE)
+			SetConnectionFormat(OUTPUT_DATA_FORMAT_24BIT, Soc_Aud_AFE_IO_Block_MEM_VUL);
+		else
+			SetConnectionFormat(OUTPUT_DATA_FORMAT_16BIT, Soc_Aud_AFE_IO_Block_MEM_VUL);
+
+		Afe_Set_Reg(AFE_MEMIF_PBUF_SIZE, 0x1 << 17, 0x1 << 17);
+
+		/* I_03/I_04 I_17/I_18 source from external ADC */
+		//Afe_Set_Reg(AFE_ADDA_TOP_CON0, 0x1, 0x1);
+		//Afe_Set_Reg(AFE_ADDA6_TOP_CON0, 0x1, 0x1);
+	} else {
+		/* I_17/I_18 source from external ADC */
+		//Afe_Set_Reg(AFE_ADDA6_TOP_CON0, 0x1, 0x1);
+		SetIntfConnection(Soc_Aud_InterCon_Connection,
+			Soc_Aud_AFE_IO_Block_I2S2_2, Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
+	}
+
+	/* external adc here to open APLL */
+	if (!mtk_soc_always_hd) {
+		EnableALLbySampleRate(substream->runtime->rate);
+		EnableAPLLTunerbySampleRate(substream->runtime->rate);
+	}
+
 	SetSampleRate(Soc_Aud_Digital_Block_MEM_VUL_DATA2,
 		      substream->runtime->rate);
+	SetChannels(Soc_Aud_Digital_Block_MEM_VUL_DATA2, substream->runtime->channels);
 	SetMemoryPathEnable(Soc_Aud_Digital_Block_MEM_VUL_DATA2, true);
 
 	/* here to set interrupt */

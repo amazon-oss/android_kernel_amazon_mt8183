@@ -742,6 +742,24 @@ bool SetI2s0ToVulData2(unsigned int ConnectionState)
 	return true;
 }
 
+bool SetI2s2AdcToVul(unsigned int ConnectionState)
+{
+	SetConnectionState(ConnectionState, Soc_Aud_InterConnectionInput_I25,
+			Soc_Aud_InterConnectionOutput_O09);
+	SetConnectionState(ConnectionState, Soc_Aud_InterConnectionInput_I26,
+			Soc_Aud_InterConnectionOutput_O10);
+	return true;
+}
+
+bool SetI2s2Adc2ToVulData2(unsigned int ConnectionState)
+{
+	SetConnectionState(ConnectionState, Soc_Aud_InterConnectionInput_I27,
+			Soc_Aud_InterConnectionOutput_O21);
+	SetConnectionState(ConnectionState, Soc_Aud_InterConnectionInput_I28,
+			Soc_Aud_InterConnectionOutput_O22);
+	return true;
+}
+
 struct connection_link_t {
 	unsigned int input;
 	unsigned int output;
@@ -895,6 +913,10 @@ static const struct connection_link_t mConnectionLink[] = {
 		Soc_Aud_AFE_IO_Block_MEM_AWB, SetGeneralSrc1ToAwb},
 	{Soc_Aud_AFE_IO_Block_I2S0,
 		Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2, SetI2s0ToVulData2},
+	{Soc_Aud_AFE_IO_Block_I2S2,
+		Soc_Aud_AFE_IO_Block_MEM_VUL, SetI2s2AdcToVul},
+	{Soc_Aud_AFE_IO_Block_I2S2_2,
+		Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2, SetI2s2Adc2ToVulData2},
 	{Soc_Aud_AFE_IO_Block_ADDA_UL2,
 		Soc_Aud_AFE_IO_Block_MEM_AWB2, SetAdc2ToAwb2Data},
 	{Soc_Aud_AFE_IO_Block_I2S0,

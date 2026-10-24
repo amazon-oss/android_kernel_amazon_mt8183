@@ -164,6 +164,7 @@ static unsigned int DAIMEMIFSampleRateTransform(unsigned int sampleRate);
 static unsigned int ADDADLSampleRateTransform(unsigned int sampleRate);
 static unsigned int ADDAULSampleRateTransform(unsigned int sampleRate);
 static unsigned int MDSampleRateTransform(unsigned int sampleRate);
+extern int mt_aud_i2s2_bit_width(void);
 
 /*
  *    function implementation
@@ -1070,6 +1071,7 @@ bool SetExtI2SAdcIn(struct audio_digital_i2s *DigtalI2S)
 	Audio_I2S_Adc |= (DigtalI2S->mFpga_bit_test << 22);
 	Audio_I2S_Adc |= (DigtalI2S->mFpga_bit << 21);
 	Audio_I2S_Adc |= (DigtalI2S->mloopback << 20);
+	Audio_I2S_Adc |= (DigtalI2S->mI2S_HDEN << 12);
 	Audio_I2S_Adc |= (sampleRateType << 8);
 	Audio_I2S_Adc |= (DigtalI2S->mI2S_FMT << 3);
 	Audio_I2S_Adc |= (DigtalI2S->mI2S_WLEN << 1);
@@ -1372,6 +1374,38 @@ bool SetI2SDacOut(unsigned int SampleRate, bool lowjitter, bool I2SWLen)
 	Audio_I2S_Dac |= (Soc_Aud_I2S_FORMAT_I2S << 3);
 	Audio_I2S_Dac |= (I2SWLen << 1);
 	Afe_Set_Reg(AFE_I2S_CON1, Audio_I2S_Dac, MASK_ALL);
+
+	return true;
+}
+
+/* i2s2 adc2 data */
+bool SetI2s2Adc2Out(unsigned int SampleRate)
+{
+	struct audio_digital_i2s DigtalI2SIn;
+	bool mI2S2WLen;
+	pr_warn("%s(), jhrock1031", __func__);
+
+	if (mt_aud_i2s2_bit_width()) {
+		mI2S2WLen = Soc_Aud_I2S_WLEN_WLEN_32BITS;
+	} else {
+		mI2S2WLen = Soc_Aud_I2S_WLEN_WLEN_16BITS;
+	}
+
+	DigtalI2SIn.mLR_SWAP = Soc_Aud_LR_SWAP_NO_SWAP;
+	DigtalI2SIn.mBuffer_Update_word = 8;
+	DigtalI2SIn.mFpga_bit_test = 0;
+	DigtalI2SIn.mFpga_bit = 0;
+	DigtalI2SIn.mloopback = 0;
+	DigtalI2SIn.mINV_LRCK = Soc_Aud_INV_LRCK_NO_INVERSE;
+	DigtalI2SIn.mI2S_FMT = Soc_Aud_I2S_FORMAT_I2S;
+	DigtalI2SIn.mI2S_WLEN = mI2S2WLen;
+	DigtalI2SIn.mI2S_IN_PAD_SEL = true;
+	DigtalI2SIn.mI2S_SAMPLERATE = SampleRate;
+	DigtalI2SIn.mI2S_HDEN = Soc_Aud_LOW_JITTER_CLOCK;
+	SetExtI2SAdcIn(&DigtalI2SIn);
+	SetExtI2SAdcInEnable(true);
+
+	SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, true);
 
 	return true;
 }
@@ -1772,6 +1806,7 @@ bool Set2ndI2SIn(struct audio_digital_i2s *mDigitalI2S)
 		Audio_I2S_Adc |= (m2ndI2S->mI2S_FMT << 3);
 		Audio_I2S_Adc |= (m2ndI2S->mI2S_SLAVE << 2);
 		Audio_I2S_Adc |= (m2ndI2S->mI2S_WLEN << 1);
+		Audio_I2S_Adc |= (m2ndI2S->mI2S_HDEN<< 12);
 		Audio_I2S_Adc |= (m2ndI2S->mI2S_IN_PAD_SEL << 28);
 		Afe_Set_Reg(AFE_I2S_CON, Audio_I2S_Adc, 0xfffffffe);
 	}

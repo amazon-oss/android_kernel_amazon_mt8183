@@ -101,15 +101,13 @@ static int mtk_dai_i2s2_adc2_start(struct snd_pcm_substream *substream)
 			DigtalI2SIn.mI2S_WLEN = Soc_Aud_I2S_WLEN_WLEN_32BITS;
 			DigtalI2SIn.mI2S_IN_PAD_SEL = true;
 			DigtalI2SIn.mI2S_SAMPLERATE = (runtime->rate);
+			DigtalI2SIn.mI2S_HDEN = Soc_Aud_LOW_JITTER_CLOCK;
 
 			SetExtI2SAdcIn(&DigtalI2SIn);
 			SetExtI2SAdcInEnable(true);
 		}
 
 		SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, true);
-		SetIntfConnection(Soc_Aud_InterCon_Connection,
-				  Soc_Aud_AFE_IO_Block_ADDA_UL2,
-				  Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
 	}
 
 	return 0;
@@ -120,9 +118,6 @@ static int mtk_dai_i2s2_adc2_stop(struct snd_pcm_substream *substream)
 	if (i2s2_adc2_is_started) {
 		pr_debug("%s()\n", __func__);
 		i2s2_adc2_is_started = false;
-		SetIntfConnection(Soc_Aud_InterCon_DisConnect,
-				  Soc_Aud_AFE_IO_Block_ADDA_UL2,
-				  Soc_Aud_AFE_IO_Block_MEM_VUL_DATA2);
 		SetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN, false);
 		if (!GetMemoryPathEnable(Soc_Aud_Digital_Block_I2S_IN))
 			SetExtI2SAdcInEnable(false);
@@ -639,7 +634,7 @@ static struct snd_soc_dai_driver mtk_dai_stub_dai[] = {
 				.rates = SOC_HIGH_USE_RATE,
 				.formats = SND_SOC_ADV_MT_FMTS,
 				.channels_min = 1,
-				.channels_max = 2,
+				.channels_max = 4,
 				.rate_min = 8000,
 				.rate_max = 192000,
 			},
