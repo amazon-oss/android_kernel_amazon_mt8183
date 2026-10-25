@@ -24,6 +24,7 @@
 #include <linux/slab.h>
 #include <linux/mfd/mt6397/core.h>/* PMIC MFD core header */
 #include <linux/regmap.h>
+#include <linux/reboot.h>
 
 #if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
 #include <linux/thermal_framework.h>
@@ -284,7 +285,7 @@ struct thermal_cooling_device *cdev, unsigned long state)
 		/* To trigger data abort to reset the system
 		 * for thermal protection.
 		 */
-		BUG();
+		kernel_restart(NULL);
 
 	}
 	return 0;

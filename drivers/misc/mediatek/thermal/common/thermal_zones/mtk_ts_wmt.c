@@ -24,6 +24,7 @@
 #include <linux/sched/task.h>
 #include <linux/sched/signal.h>
 #include <linux/sched/mm.h>
+#include <linux/reboot.h>
 
 #if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
 #include <linux/thermal_framework.h>
@@ -802,7 +803,7 @@ struct thermal_cooling_device *cool_dev, unsigned long v)
 		/* To trigger data abort to reset the system
 		 * for thermal protection.
 		 */
-		BUG();
+		kernel_restart(NULL);
 	}
 
 	return 0;

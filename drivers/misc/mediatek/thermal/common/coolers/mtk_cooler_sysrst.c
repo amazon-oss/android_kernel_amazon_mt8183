@@ -20,6 +20,7 @@
 #endif
 #include <linux/slab.h>
 #include <linux/seq_file.h>
+#include <linux/reboot.h>
 #include <tscpu_settings.h>
 
 /*=============================================================
@@ -89,7 +90,7 @@ struct thermal_cooling_device *cdev, unsigned long state)
 		/* To trigger data abort to reset the system
 		 * for thermal protection.
 		 */
-		BUG();
+		kernel_restart(NULL);
 #endif
 
 	}
@@ -127,7 +128,7 @@ struct thermal_cooling_device *cdev, unsigned long state)
 		/* To trigger data abort to reset the system
 		 * for thermal protection.
 		 */
-		BUG();
+		kernel_restart(NULL);
 
 	}
 	return 0;
@@ -164,7 +165,7 @@ struct thermal_cooling_device *cdev, unsigned long state)
 		/* To trigger data abort to reset the system
 		 * for thermal protection.
 		 */
-		BUG();
+		kernel_restart(NULL);
 
 	}
 	return 0;
