@@ -116,6 +116,14 @@ extern void mtkTTimer_cancel_timer(void);
 extern void mtkTTimer_start_timer(void);
 
 extern int mtkts_bts_get_hw_temp(void);
+#ifdef CONFIG_THERMAL_FOD
+extern int get_hw_bts_temp_export(int aux_channel, int level);
+#else
+extern int get_hw_bts_temp_export(int aux_channel);
+#endif
+#ifdef CONFIG_AMAZON_LD_SWITCH
+extern int mtkts_bts2_get_hw_temp(void);
+#endif
 
 extern int get_immediate_ts1_wrap(void);
 
@@ -153,5 +161,6 @@ extern void thermal_set_big_core_speed
  * and no thermal current limit.
  */
 extern int mtk_cooler_is_abcct_unlimit(void);
+extern int mtktscharger_get_hw_temp(void);
 
 #endif /* __MT6771_THERMAL_H__ */
