@@ -1,4 +1,5 @@
 export MTK_PLATFORM := $(subst $(quote),,$(CONFIG_MTK_PLATFORM))
+subdir-ccflags-$(CONFIG_MTK_BATTERY_AMZN) += -I$(srctree)/drivers/power/supply/mediatek/battery_amzn
 subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include
 subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include
 subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/

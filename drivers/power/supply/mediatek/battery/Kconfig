@@ -27,6 +27,26 @@ config MTK_DISABLE_GAUGE
 	  Set No to enable Gauge Master 3.0
 	  under new MTK Charger Framework
 
+config MTK_BATTERY_AMZN
+	bool "MTK BATTERY framework and algorithm (Amazon)"
+	depends on MTK_GAUGE_VERSION = 30
+	help
+	  Say Y to enable support for Amazon version of MTK
+	  battery Algorithm.
+
+	  It is fuel gauge algorithm , The driver get various
+	  battery information from hardware to calculate
+	  Battery percentage.
+
+config MTK_USE_AGING_ZCV
+	bool "MediaTek Switch ZCV table"
+	depends on MTK_BATTERY_AMZN
+	default n
+	help
+	  Say Y to enable
+	  Allow it to change to another ZCV table when battery aging
+	  Need to cooperate with GM30
+
 config MTK_ADDITIONAL_BATTERY_TABLE
 	bool "Enable the fifth battery table"
 	default y
