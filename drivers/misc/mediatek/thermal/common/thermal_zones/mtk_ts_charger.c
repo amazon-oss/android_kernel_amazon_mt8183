@@ -124,7 +124,7 @@ static struct power_supply *get_charger_psy(void)
 }
 
 
-static int mtktscharger_get_hw_temp(void)
+int mtktscharger_get_hw_temp(void)
 {
 	int ret = -1;
 	int t = -127000;

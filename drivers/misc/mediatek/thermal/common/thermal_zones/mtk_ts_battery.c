@@ -118,6 +118,7 @@ static char g_bind9[20] = { 0 };
  *	use interval*polling_factor1
  * else, use interval*polling_factor2
  */
+static int polling_trip_temp_high = 50000;
 static int polling_trip_temp1 = 40000;
 static int polling_trip_temp2 = 20000;
 static int polling_factor1 = 5000;
@@ -175,7 +176,7 @@ static int get_hw_battery_temp(void)
 
 static DEFINE_MUTEX(Battery_lock);
 int ts_battery_at_boot_time = 1;
-static int mtktsbattery_get_hw_temp(void)
+int mtktsbattery_get_hw_temp(void)
 {
 	int t_ret = 0;
 	static int battery[60] = { 0 };
@@ -214,8 +215,10 @@ static int mtktsbattery_get_hw_temp(void)
 
 static int mtktsbattery_get_temp(struct thermal_zone_device *thermal, int *t)
 {
-
 	*t = mtktsbattery_get_hw_temp();
+
+	if ((int)*t >= polling_trip_temp_high)
+		*t = battery_get_bat_temperature()*1000;
 
 	if ((int)*t >= polling_trip_temp1)
 		thermal->polling_delay = interval * 1000;
