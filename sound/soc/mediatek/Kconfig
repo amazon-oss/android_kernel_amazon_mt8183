@@ -344,6 +344,14 @@ config SND_SOC_MTK_SOC_MACHINE
 	  Build generic MediaTek ASoC machine driver.
 	  Say N if the board has its own machine driver.
 
+config SND_SOC_MT8183_ATHENA_MACH
+	tristate "ASoC Audio driver for MT8183 Athena board"
+	help
+	  This adds support for ASoC machine driver for Athena board.
+	  It is related to BT SCO.
+	  Select Y if you have such device.
+	  If unsure select "N".
+
 config MTK_SND_SOC_CODEC
 	string "String for Mediatek audio codec"
 	help

@@ -161,3 +161,5 @@ else
   subdir-ccflags-y += -I$(src)/$(AUDIO_PLATFORM)
 endif
 endif
+
+obj-$(CONFIG_SND_SOC_MT8183_ATHENA_MACH) += athena-machine.o
