@@ -730,6 +730,12 @@ struct mtk_battery {
 	struct mutex notify_mutex;
 	struct srcu_notifier_head gm_notify;
 
+/*pmic device related */
+	struct device_node *pdev_node;
+	struct platform_device *pdevice;
+	struct device *pmic_dev;
+	struct mutex pmic_intr_mutex;
+
 /*custom related*/
 	int battery_id;
 	uint32_t idme_battery_id;
@@ -749,6 +755,9 @@ struct mtk_battery {
 #ifdef CONFIG_MTK_USE_AGING_ZCV
 	int use_aging_zcv;
 #endif
+
+/*boot mode*/
+	int boot_mode;
 
 /*simulator log*/
 	struct simulator_log log;
@@ -1021,10 +1030,14 @@ extern void gm3_log_dump(void);
 
 /* query function , review */
 extern struct BAT_EC_Struct *get_ec(void);
+extern int gauge_enable_interrupt(int intr_number, int en);
 
 /* GM25 Plug out API */
 int en_intr_VBATON_UNDET(int en);
 int reg_VBATON_UNDET(void (*callback)(void));
+
+/* boot mode */
+int battery_get_boot_mode(void);
 
 extern int IMM_GetOneChannelValue_Cali(int Channel, int *voltage);
 

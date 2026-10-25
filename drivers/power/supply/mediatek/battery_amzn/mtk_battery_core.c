@@ -57,9 +57,9 @@
 #include <linux/math64.h>
 
 #include <mt-plat/aee.h>
-#include <mt-plat/charger_type.h>
-#include <mt-plat/mtk_charger.h>
-#include <mt-plat/mtk_battery.h>
+#include <mt-plat/v1/charger_type.h>
+#include <mt-plat/v1/mtk_charger.h>
+#include <mt-plat/v1/mtk_battery.h>
 #include <mt-plat/mtk_boot.h>
 #include <mt-plat/upmu_common.h>
 #include <pmic_lbat_service.h>
@@ -331,6 +331,15 @@ int gauge_get_nag_vbat(void)
 	return nafg_vbat;
 }
 
+
+/* ============================================================ */
+/* weak function for other module */
+/* ============================================================ */
+bool __attribute__ ((weak)) mt_usb_is_device(void)
+{
+	pr_notice_once("%s: usb is not ready\n", __func__);
+	return false;
+}
 
 /* ============================================================ */
 /* custom setting */
@@ -2433,7 +2442,7 @@ void fg_cycle_int_handler(void)
 {
 	if (fg_interrupt_check() == false)
 		return;
-	pmic_enable_interrupt(FG_N_CHARGE_L_NO, 0, "GM30");
+	gauge_enable_interrupt(FG_N_CHARGE_L_NO, 0);
 	wakeup_fg_algo(FG_INTR_BAT_CYCLE);
 	fg_bat_temp_int_sw_check();
 	sw_check_bat_plugout();
@@ -2449,8 +2458,8 @@ void fg_iavg_int_ht_handler(void)
 
 	gm.hw_status.iavg_intr_flag = 0;
 	gauge_enable_iavg_interrupt(false, 0, false, 0);
-	pmic_enable_interrupt(FG_IAVG_H_NO, 0, "GM30");
-	pmic_enable_interrupt(FG_IAVG_L_NO, 0, "GM30");
+	gauge_enable_interrupt(FG_IAVG_H_NO, 0);
+	gauge_enable_interrupt(FG_IAVG_L_NO, 0);
 	bm_err("[FGADC_intr_end][%s] iavg_intr_flag %d\n",
 		__func__,
 		gm.hw_status.iavg_intr_flag);
@@ -2469,8 +2478,8 @@ void fg_iavg_int_lt_handler(void)
 
 	gm.hw_status.iavg_intr_flag = 0;
 	gauge_enable_iavg_interrupt(false, 0, false, 0);
-	pmic_enable_interrupt(FG_IAVG_H_NO, 0, "GM30");
-	pmic_enable_interrupt(FG_IAVG_L_NO, 0, "GM30");
+	gauge_enable_interrupt(FG_IAVG_H_NO, 0);
+	gauge_enable_interrupt(FG_IAVG_L_NO, 0);
 	bm_err("[FGADC_intr_end][%s] iavg_intr_flag %d\n",
 		__func__,
 		gm.hw_status.iavg_intr_flag);
@@ -2620,7 +2629,7 @@ void fg_bat_plugout_int_handler(void)
 	if (fg_interrupt_check() == false)
 		return;
 
-	gauge_dev_dump(gm.gdev, NULL);
+	gauge_dev_dump(gm.gdev, NULL, 0);
 
 	/* avoid battery plug status mismatch case*/
 	if (is_bat_exist == 1) {
@@ -2632,13 +2641,13 @@ void fg_bat_plugout_int_handler(void)
 			is_bat_exist, gm.plug_miss_count);
 
 		for (i = 0 ; i < 20 ; i++)
-			gauge_dev_dump(gm.gdev, NULL);
+			gauge_dev_dump(gm.gdev, NULL, 0);
 
 		/* TODO debug purpose, remove it!!!!!! */
 		aee_kernel_warning("GAUGE", "BAT_PLUGOUT error!\n");
 
 		if (gm.plug_miss_count >= 3) {
-			pmic_enable_interrupt(FG_BAT_PLUGOUT_NO, 0, "GM30");
+			gauge_enable_interrupt(FG_BAT_PLUGOUT_NO, 0);
 			bm_err("[%s]disable FG_BAT_PLUGOUT\n",
 				__func__);
 			gm.disable_plug_int = 1;
@@ -2901,7 +2910,7 @@ void fg_drv_update_hw_status(void)
 		gm.last_nafg_cnt, gm.is_nafg_broken, gm.disable_nafg_int);
 
 	if (cnt % 10 == 0)
-		gauge_dev_dump(gm.gdev, NULL);
+		gauge_dev_dump(gm.gdev, NULL, 0);
 	cnt++;
 
 	gm3_log_dump();
@@ -4846,6 +4855,7 @@ void mtk_battery_init(struct platform_device *dev)
 	mutex_init(&gm.sw_low_battery_mutex);
 	init_waitqueue_head(&gm.wait_que);
 
+	mutex_init(&gm.pmic_intr_mutex);
 	mutex_init(&gm.notify_mutex);
 	srcu_init_notifier_head(&gm.gm_notify);
 
@@ -4896,18 +4906,6 @@ void mtk_battery_init(struct platform_device *dev)
 		fg_zcv_int_handler);
 
 		if (gauge_get_hw_version() < GAUGE_HW_V2000) {
-			lbat_user_register(&gm.lowbat_service, "fuel gauge",
-			fg_cust_data.vbat2_det_voltage3 / 10,
-			fg_cust_data.vbat2_det_voltage1 / 10,
-			fg_cust_data.vbat2_det_voltage2 / 10,
-			fg_update_sw_low_battery_check);
-
-			lbat_user_set_debounce(&gm.lowbat_service,
-			fg_cust_data.vbat2_det_time * 1000,
-			fg_cust_data.vbat2_det_counter,
-			fg_cust_data.vbat2_det_time * 1000,
-			fg_cust_data.vbat2_det_counter);
-
 			/* sw bat_cycle_car init, gm25 should start from 0 */
 			gm.bat_cycle_car = gauge_get_coulomb();
 			if (gm.bat_cycle_car < 0)

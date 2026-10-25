@@ -18,7 +18,7 @@
 #include <linux/err.h>
 #include <linux/slab.h>
 #include <mach/mtk_pmic.h>
-#include <mt-plat/mtk_battery.h>
+#include <mt-plat/v1/mtk_battery.h>
 #include <mt-plat/upmu_common.h>
 #include <mt-plat/mtk_rtc.h>
 #include <linux/proc_fs.h>
@@ -836,7 +836,7 @@ int gauge_dev_set_reset_status(
 }
 
 int gauge_dev_dump(
-	struct gauge_device *gauge_dev, struct seq_file *m)
+	struct gauge_device *gauge_dev, struct seq_file *m, int type)
 {
 	int ret = -ENOTSUPP;
 
@@ -846,7 +846,7 @@ int gauge_dev_dump(
 	gauge_lock(gauge_dev);
 	if (gauge_dev != NULL && gauge_dev->ops != NULL &&
 		gauge_dev->ops->gauge_dump)
-		ret = gauge_dev->ops->gauge_dump(gauge_dev, m);
+		ret = gauge_dev->ops->gauge_dump(gauge_dev, m, type);
 	gauge_unlock(gauge_dev);
 
 	return ret;
@@ -1032,8 +1032,6 @@ static int __init gauge_class_init(void)
 		return PTR_ERR(gauge_class);
 	}
 	gauge_class->dev_groups = gauge_groups;
-	gauge_class->suspend = gauge_suspend;
-	gauge_class->resume = gauge_resume;
 	return 0;
 }
 

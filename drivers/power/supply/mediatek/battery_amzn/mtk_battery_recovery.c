@@ -40,7 +40,7 @@
 #include <linux/proc_fs.h>
 #include <linux/reboot.h>
 #include <mach/mtk_pmic.h>
-#include <mt-plat/mtk_battery.h>
+#include <mt-plat/v1/mtk_battery.h>
 #include <mt-plat/upmu_common.h>
 #include <mt-plat/mtk_rtc_hal_common.h>
 #include <mt-plat/mtk_rtc.h>

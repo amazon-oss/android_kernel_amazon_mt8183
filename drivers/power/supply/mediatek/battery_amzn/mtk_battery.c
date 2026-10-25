@@ -50,15 +50,19 @@
 #include <linux/reboot.h>	/*kernel_power_off*/
 #include <linux/proc_fs.h>
 #include <linux/of_fdt.h>	/*of_dt API*/
+#include <linux/of_platform.h>  /*of_find_node_by_name*/
+#include <linux/irq.h>
+#include <linux/irqdesc.h>	/*irq_to_desc*/
+#include <linux/mfd/mt6358/core.h> /*mt6358_irq_get_virq*/
 #include <linux/vmalloc.h>
 
 
 #include <linux/math64.h> /*div_s64*/
 
 #include <mt-plat/aee.h>
-#include <mt-plat/charger_type.h>
-#include <mt-plat/mtk_charger.h>
-#include <mt-plat/mtk_battery.h>
+#include <mt-plat/v1/charger_type.h>
+#include <mt-plat/v1/mtk_charger.h>
+#include <mt-plat/v1/mtk_battery.h>
 #include <mt-plat/mtk_boot.h>
 #include <mt-plat/battery_metrics.h>
 
@@ -134,6 +138,14 @@ static enum power_supply_property battery_props[] = {
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
 };
 
+/* boot mode */
+struct tag_bootmode {
+	u32 size;
+	u32 tag;
+	u32 bootmode;
+	u32 boottype;
+};
+
 /* weak function */
 int __attribute__ ((weak))
 	do_ptim_gauge(
@@ -188,6 +200,71 @@ int __attribute__ ((weak))
 
 /* weak function end */
 
+int gauge_enable_interrupt(int intr_number, int en)
+{
+	struct irq_desc *desc;
+	unsigned int depth = 0;
+	unsigned int irq = 0;
+
+	if (intr_number == INT_ENUM_MAX) {
+		bm_debug("[%s] intr_number = INT_ENUM_MAX, no interrupt, do nothing %d\n",
+			__func__, INT_ENUM_MAX);
+		return 0;
+	}
+
+	if (gm.pdev_node == NULL)
+		gm.pdev_node = of_find_node_by_name(NULL, "mt-pmic");
+
+	if (gm.pdevice == NULL)
+		gm.pdevice = of_find_device_by_node(gm.pdev_node);
+
+	if (gm.pmic_dev == NULL && gm.pdevice != NULL)
+		gm.pmic_dev = &gm.pdevice->dev;
+
+	if (gm.pmic_dev == NULL)
+		return -EINVAL;
+
+	irq = mt6358_irq_get_virq(gm.pmic_dev->parent, intr_number);
+
+	desc = irq_to_desc(irq);
+
+	if (!desc)
+		return -EINVAL;
+
+
+	mutex_lock(&gm.pmic_intr_mutex);
+	depth = desc->depth;
+
+	if (en == 1) {
+		if (desc->depth == 1) {
+			pmic_enable_interrupt(intr_number, en, "GM30");
+			bm_debug("[%s]intr_number:%d %d en = %d, depth b[%d],a[%d]\n",
+				__func__, intr_number, irq, en,
+				depth, desc->depth);
+		} else {
+			/* do nothing */
+			bm_debug("[%s]do nothing, intr_number:%d %d en = %d, depth:%d %d\n",
+				__func__, intr_number, irq, en,
+				depth, desc->depth);
+		}
+	} else if (en == 0) {
+		if (desc->depth == 0) {
+			pmic_enable_interrupt(intr_number, en, "GM30");
+			bm_debug("[%s]intr_number:%d %d en = %d, depth b[%d],a[%d]\n",
+				__func__, intr_number, irq, en,
+				depth, desc->depth);
+		} else {
+			/* do nothing */
+			bm_debug("[%s]do nothing, intr_number:%d %d en = %d, depth:%d %d\n",
+				__func__, intr_number, irq, en,
+				depth, desc->depth);
+		}
+	}
+	mutex_unlock(&gm.pmic_intr_mutex);
+
+	return 0;
+}
+
 bool is_battery_init_done(void)
 {
 	return gm.is_probe_done;
@@ -195,7 +272,7 @@ bool is_battery_init_done(void)
 
 bool is_recovery_mode(void)
 {
-	int boot_mode = get_boot_mode();
+	int boot_mode = battery_get_boot_mode();
 
 	if (is_fg_disabled())
 		return false;
@@ -208,6 +285,33 @@ bool is_recovery_mode(void)
 	}
 
 	return false;
+}
+
+int battery_get_boot_mode(void)
+{
+	struct device *dev = NULL;
+	struct device_node *boot_node = NULL;
+	struct tag_bootmode *tag = NULL;
+	int boot_mode = 11;//UNKNOWN_BOOT
+
+	dev = gm.gdev->dev.parent;
+	if (dev != NULL) {
+		boot_node = of_parse_phandle(dev->of_node, "bootmode", 0);
+		if (!boot_node) {
+			bm_err("%s: failed to get boot mode phandle\n", __func__);
+		} else {
+			tag = (struct tag_bootmode *)of_get_property(boot_node,
+								"atag,boot", NULL);
+			if (!tag)
+				bm_err("%s: failed to get atag,boot\n", __func__);
+			else {
+				boot_mode = tag->bootmode;
+				gm.boot_mode = tag->bootmode;
+			}
+		}
+	}
+	bm_debug("%s: boot mode=%d\n", __func__, boot_mode);
+	return boot_mode;
 }
 
 bool is_fg_disabled(void)
@@ -270,27 +374,27 @@ static void disable_fg(void)
 		en_intr_VBATON_UNDET(0);
 	}
 
-	pmic_enable_interrupt(FG_BAT1_INT_L_NO, 0, "GM30");
-	pmic_enable_interrupt(FG_BAT1_INT_H_NO, 0, "GM30");
+	gauge_enable_interrupt(FG_BAT1_INT_L_NO, 0);
+	gauge_enable_interrupt(FG_BAT1_INT_H_NO, 0);
 
-	pmic_enable_interrupt(FG_BAT0_INT_L_NO, 0, "GM30");
-	pmic_enable_interrupt(FG_BAT0_INT_H_NO, 0, "GM30");
+	gauge_enable_interrupt(FG_BAT0_INT_L_NO, 0);
+	gauge_enable_interrupt(FG_BAT0_INT_H_NO, 0);
 
-	pmic_enable_interrupt(FG_N_CHARGE_L_NO, 0, "GM30");
+	gauge_enable_interrupt(FG_N_CHARGE_L_NO, 0);
 
-	pmic_enable_interrupt(FG_IAVG_H_NO, 0, "GM30");
-	pmic_enable_interrupt(FG_IAVG_L_NO, 0, "GM30");
+	gauge_enable_interrupt(FG_IAVG_H_NO, 0);
+	gauge_enable_interrupt(FG_IAVG_L_NO, 0);
 
-	pmic_enable_interrupt(FG_ZCV_NO, 0, "GM30");
+	gauge_enable_interrupt(FG_ZCV_NO, 0);
 
-	pmic_enable_interrupt(FG_BAT_PLUGOUT_NO, 0, "GM30");
-	pmic_enable_interrupt(FG_RG_INT_EN_NAG_C_DLTV, 0, "GM30");
+	gauge_enable_interrupt(FG_BAT_PLUGOUT_NO, 0);
+	gauge_enable_interrupt(FG_RG_INT_EN_NAG_C_DLTV, 0);
 
-	pmic_enable_interrupt(FG_RG_INT_EN_BAT_TEMP_H, 0, "GM30");
-	pmic_enable_interrupt(FG_RG_INT_EN_BAT_TEMP_L, 0, "GM30");
+	gauge_enable_interrupt(FG_RG_INT_EN_BAT_TEMP_H, 0);
+	gauge_enable_interrupt(FG_RG_INT_EN_BAT_TEMP_L, 0);
 
-	pmic_enable_interrupt(FG_RG_INT_EN_BAT2_H, 0, "GM30");
-	pmic_enable_interrupt(FG_RG_INT_EN_BAT2_L, 0, "GM30");
+	gauge_enable_interrupt(FG_RG_INT_EN_BAT2_H, 0);
+	gauge_enable_interrupt(FG_RG_INT_EN_BAT2_L, 0);
 	gm.disableGM30 = 1;
 	gm.ui_soc = 50;
 }
@@ -566,7 +670,7 @@ void battery_update(struct battery_data *bat_data)
 
 bool is_kernel_power_off_charging(void)
 {
-	int boot_mode = get_boot_mode();
+	int boot_mode = battery_get_boot_mode();
 
 	if (boot_mode == KERNEL_POWER_OFF_CHARGING_BOOT
 	    || boot_mode == LOW_POWER_OFF_CHARGING_BOOT) {
@@ -843,7 +947,7 @@ static int proc_dump_log_show(struct seq_file *m, void *v)
 		proc_dump_log(m);
 		break;
 	case 101:
-		gauge_dev_dump(gm.gdev, m);
+		gauge_dev_dump(gm.gdev, m, 0);
 		break;
 	case 102:
 		dump_kernel_table(m);
@@ -3974,7 +4078,7 @@ static int battery_setup_gm30_node(struct platform_device *dev)
 }
 
 /*************************************/
-static struct wakeup_source battery_lock;
+static struct wakeup_source *battery_lock;
 static int __init battery_probe(struct platform_device *dev)
 {
 	int ret_device_file = 0;
@@ -3992,8 +4096,8 @@ static int __init battery_probe(struct platform_device *dev)
 	const char *boot_voltage = NULL;
 	char boot_voltage_tmp[10];
 	int boot_voltage_len = 0;
-	wakeup_source_init(&battery_lock, "battery wakelock");
-	__pm_stay_awake(&battery_lock);
+	battery_lock = wakeup_source_register(NULL, "battery wakelock");
+	__pm_stay_awake(battery_lock);
 
 /********* adc_cdev **********/
 	ret = alloc_chrdev_region(&adc_cali_devno, 0, 1, ADC_CALI_DEVNAME);
@@ -4152,7 +4256,7 @@ static int __init battery_probe(struct platform_device *dev)
 
 	battery_debug_init();
 
-	__pm_relax(&battery_lock);
+	__pm_relax(battery_lock);
 
 	if (IS_ENABLED(CONFIG_POWER_EXT) || gm.disable_mtkbattery ||
 		IS_ENABLED(CONFIG_MTK_DISABLE_GAUGE)) {
@@ -4206,9 +4310,9 @@ static int battery_suspend(struct platform_device *dev, pm_message_t state)
 		gm.cmd_disable_nafg);
 	if (gauge_get_hw_version() >= GAUGE_HW_V2000
 		&& gm.hw_status.iavg_intr_flag == 1) {
-		pmic_enable_interrupt(FG_IAVG_H_NO, 0, "GM30");
+		gauge_enable_interrupt(FG_IAVG_H_NO, 0);
 		if (gm.hw_status.iavg_lt > 0)
-			pmic_enable_interrupt(FG_IAVG_L_NO, 0, "GM30");
+			gauge_enable_interrupt(FG_IAVG_L_NO, 0);
 	}
 
 	bat_metrics_suspend();
@@ -4228,9 +4332,9 @@ static int battery_resume(struct platform_device *dev)
 	if (gauge_get_hw_version() >=
 		GAUGE_HW_V2000
 		&& gm.hw_status.iavg_intr_flag == 1) {
-		pmic_enable_interrupt(FG_IAVG_H_NO, 1, "GM30");
+		gauge_enable_interrupt(FG_IAVG_H_NO, 1);
 		if (gm.hw_status.iavg_lt > 0)
-			pmic_enable_interrupt(FG_IAVG_L_NO, 1, "GM30");
+			gauge_enable_interrupt(FG_IAVG_L_NO, 1);
 	}
 	/* reset nafg monitor time to avoid suspend for too long case */
 	get_monotonic_boottime(&gm.last_nafg_update_time);

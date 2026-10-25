@@ -20,10 +20,10 @@
 #include <linux/device.h>
 #include <linux/platform_device.h>
 
-#include <mt-plat/charger_type.h>
-#include <mt-plat/mtk_battery.h>
-#include <mt-plat/mtk_charger.h>
-#include <mt-plat/charger_class.h>
+#include <mt-plat/v1/charger_type.h>
+#include <mt-plat/v1/mtk_battery.h>
+#include <mt-plat/v1/mtk_charger.h>
+#include <mt-plat/v1/charger_class.h>
 #else
 #include <string.h>
 #include "simulator_kernel.h"
