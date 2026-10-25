@@ -297,6 +297,11 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 		}
 	}
 
+	if (pdata->force_input_current_limit >= 0) {
+		pdata->input_current_limit = pdata->force_input_current_limit;
+		goto done;
+	}
+
 	if (pdata->force_charging_current > 0) {
 
 		pdata->charging_current_limit = pdata->force_charging_current;

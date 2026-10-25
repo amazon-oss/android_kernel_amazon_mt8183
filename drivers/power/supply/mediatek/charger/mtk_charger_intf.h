@@ -309,6 +309,7 @@ struct charger_data {
 	int input_current_limit_by_aicl;
 	int junction_temp_min;
 	int junction_temp_max;
+	int force_input_current_limit;
 	/* for throttle wireless charging power */
 	int wireless_input_current_limit;
 };

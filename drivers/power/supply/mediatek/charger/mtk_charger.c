@@ -4486,10 +4486,12 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	info->chg1_data.thermal_input_current_limit = -1;
 	info->chg1_data.thermal_input_power_limit = -1;
 	info->chg1_data.input_current_limit_by_aicl = -1;
+	info->chg1_data.force_input_current_limit = -1;
 	info->chg1_data.wireless_input_current_limit = -1;
 	info->chg2_data.thermal_charging_current_limit = -1;
 	info->chg2_data.thermal_input_current_limit = -1;
 	info->chg2_data.thermal_input_power_limit = -1;
+	info->chg2_data.force_input_current_limit = -1;
 	info->chg2_data.wireless_input_current_limit = -1;
 	info->dvchg1_data.thermal_input_current_limit = -1;
 	info->dvchg2_data.thermal_input_current_limit = -1;
