@@ -134,6 +134,7 @@ config SND_SOC_ALL_CODECS
 	select SND_SOC_RT1305 if I2C
 	select SND_SOC_RT5514 if I2C
 	select SND_SOC_RT5616 if I2C
+	select SND_SOC_RT5616_AMZN if I2C
 	select SND_SOC_RT5631 if I2C
 	select SND_SOC_RT5640 if I2C
 	select SND_SOC_RT5645 if I2C
@@ -792,6 +793,7 @@ config SND_SOC_RL6231
 	tristate
 	default y if SND_SOC_RT5514=y
 	default y if SND_SOC_RT5616=y
+	default y if SND_SOC_RT5616_AMZN=y
 	default y if SND_SOC_RT5640=y
 	default y if SND_SOC_RT5645=y
 	default y if SND_SOC_RT5651=y
@@ -806,6 +808,7 @@ config SND_SOC_RL6231
 	default y if SND_SOC_RT1305=y
 	default m if SND_SOC_RT5514=m
 	default m if SND_SOC_RT5616=m
+	default m if SND_SOC_RT5616_AMZN=m
 	default m if SND_SOC_RT5640=m
 	default m if SND_SOC_RT5645=m
 	default m if SND_SOC_RT5651=m
@@ -855,6 +858,10 @@ config SND_SOC_RT5514_SPI_BUILTIN
 
 config SND_SOC_RT5616
 	tristate "Realtek RT5616 CODEC"
+	depends on I2C
+
+config SND_SOC_RT5616_AMZN
+	tristate "Realtek RT5616 CODEC (Amazon)"
 	depends on I2C
 
 config SND_SOC_RT5631
