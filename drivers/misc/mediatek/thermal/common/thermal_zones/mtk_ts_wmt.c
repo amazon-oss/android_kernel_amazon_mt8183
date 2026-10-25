@@ -24,6 +24,10 @@
 #include <linux/sched/task.h>
 #include <linux/sched/signal.h>
 #include <linux/sched/mm.h>
+
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+#include <linux/thermal_framework.h>
+#endif
 /*=============================================================
  *Weak functions
  *=============================================================
@@ -1577,6 +1581,25 @@ static void mtkts_wmt_start_thermal_timer(void)
 	up(&sem_mutex);
 }
 
+static int mtktswmt_thermal_notify(struct thermal_zone_device *thermal,
+				int trip, enum thermal_trip_type type)
+{
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+	if (type == THERMAL_TRIP_CRITICAL) {
+		pr_err("%s: thermal_shutdown notify\n", __func__);
+		last_kmsg_thermal_shutdown();
+		pr_err("%s: thermal_shutdown notify end\n", __func__);
+	}
+#endif
+
+#ifdef CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR
+	if (type == THERMAL_TRIP_CRITICAL)
+		set_shutdown_enable_dcap(&thermal->device);
+#endif
+
+	return 0;
+}
+
 static struct thermal_zone_device_ops wmt_thz_dev_ops = {
 	.bind = wmt_thz_bind,
 	.unbind = wmt_thz_unbind,
@@ -1586,6 +1609,7 @@ static struct thermal_zone_device_ops wmt_thz_dev_ops = {
 	.get_trip_type = wmt_thz_get_trip_type,
 	.get_trip_temp = wmt_thz_get_trip_temp,
 	.get_crit_temp = wmt_thz_get_crit_temp,
+	.notify = mtktswmt_thermal_notify,
 };
 
 static struct thermal_cooling_device_ops mtktspa_cooling_sysrst_ops = {

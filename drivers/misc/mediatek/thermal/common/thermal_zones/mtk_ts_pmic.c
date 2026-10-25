@@ -25,6 +25,10 @@
 #include <linux/mfd/mt6397/core.h>/* PMIC MFD core header */
 #include <linux/regmap.h>
 
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+#include <linux/thermal_framework.h>
+#endif
+
 /*=============================================================
  *Local variable definition
  *=============================================================
@@ -222,6 +226,25 @@ struct thermal_zone_device *thermal, int *temperature)
 }
 
 /* bind callback functions to thermalzone */
+static int mtktspmic_thermal_notify(struct thermal_zone_device *thermal,
+				int trip, enum thermal_trip_type type)
+{
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+	if (type == THERMAL_TRIP_CRITICAL) {
+		pr_err("%s: thermal_shutdown notify\n", __func__);
+		last_kmsg_thermal_shutdown();
+		pr_err("%s: thermal_shutdown notify end\n", __func__);
+	}
+#endif
+
+#ifdef CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR
+	if (type == THERMAL_TRIP_CRITICAL)
+		set_shutdown_enable_dcap(&thermal->device);
+#endif
+
+	return 0;
+}
+
 static struct thermal_zone_device_ops mtktspmic_dev_ops = {
 	.bind = mtktspmic_bind,
 	.unbind = mtktspmic_unbind,
@@ -231,6 +254,7 @@ static struct thermal_zone_device_ops mtktspmic_dev_ops = {
 	.get_trip_type = mtktspmic_get_trip_type,
 	.get_trip_temp = mtktspmic_get_trip_temp,
 	.get_crit_temp = mtktspmic_get_crit_temp,
+	.notify = mtktspmic_thermal_notify,
 };
 
 static int tspmic_sysrst_get_max_state(

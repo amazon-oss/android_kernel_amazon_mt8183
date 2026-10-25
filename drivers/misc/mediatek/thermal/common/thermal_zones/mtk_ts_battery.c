@@ -27,6 +27,10 @@
 #include <linux/power_supply.h>
 #include <linux/reboot.h>
 
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+#include <linux/thermal_framework.h>
+#endif
+
 
 /* ************************************ */
 /* Function prototype*/
@@ -364,6 +368,25 @@ static int mtktsbattery_get_crit_temp(struct thermal_zone_device *thermal,
 }
 
 /* bind callback functions to thermalzone */
+static int mtktsbattery_thermal_notify(struct thermal_zone_device *thermal,
+				int trip, enum thermal_trip_type type)
+{
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+	if (type == THERMAL_TRIP_CRITICAL) {
+		pr_err("%s: thermal_shutdown notify\n", __func__);
+		last_kmsg_thermal_shutdown();
+		pr_err("%s: thermal_shutdown notify end\n", __func__);
+	}
+#endif
+
+#ifdef CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR
+	if (type == THERMAL_TRIP_CRITICAL)
+		set_shutdown_enable_dcap(&thermal->device);
+#endif
+
+	return 0;
+}
+
 static struct thermal_zone_device_ops mtktsbattery_dev_ops = {
 	.bind = mtktsbattery_bind,
 	.unbind = mtktsbattery_unbind,
@@ -373,6 +396,7 @@ static struct thermal_zone_device_ops mtktsbattery_dev_ops = {
 	.get_trip_type = mtktsbattery_get_trip_type,
 	.get_trip_temp = mtktsbattery_get_trip_temp,
 	.get_crit_temp = mtktsbattery_get_crit_temp,
+	.notify = mtktsbattery_thermal_notify,
 };
 
 /*

@@ -1058,6 +1058,24 @@ struct thermal_zone_device *thermal, int *temperature)
 }
 
 /* bind callback functions to thermalzone */
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+static int mtkts_bts_thermal_notify(struct thermal_zone_device *thermal,
+					int trip, enum thermal_trip_type type)
+{
+	if (type == THERMAL_TRIP_CRITICAL) {
+		pr_err("%s: thermal_shutdown notify\n", __func__);
+		last_kmsg_thermal_shutdown();
+		pr_err("%s: thermal_shutdown notify end\n", __func__);
+
+#ifdef CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR
+		set_shutdown_enable_dcap(&thermal->device);
+#endif
+	}
+
+	return 0;
+}
+#endif
+
 static struct thermal_zone_device_ops mtkts_BTS_dev_ops = {
 	.bind = mtkts_bts_bind,
 	.unbind = mtkts_bts_unbind,
@@ -1067,6 +1085,9 @@ static struct thermal_zone_device_ops mtkts_BTS_dev_ops = {
 	.get_trip_type = mtkts_bts_get_trip_type,
 	.get_trip_temp = mtkts_bts_get_trip_temp,
 	.get_crit_temp = mtkts_bts_get_crit_temp,
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+	.notify = mtkts_bts_thermal_notify,
+#endif
 };
 
 

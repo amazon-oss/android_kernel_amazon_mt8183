@@ -56,6 +56,10 @@
 #include <linux/uidgid.h>
 
 #include <ap_thermal_limit.h>
+
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+#include <linux/thermal_framework.h>
+#endif
 #if defined(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)
 #include "mtk_thermal_ipi.h"
 #endif
@@ -684,6 +688,25 @@ static int tscpu_get_temp
 }
 
 /* bind callback functions to thermalzone */
+static int tscpu_thermal_notify(struct thermal_zone_device *thermal,
+				int trip, enum thermal_trip_type type)
+{
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+	if (type == THERMAL_TRIP_CRITICAL) {
+		pr_err("%s: thermal_shutdown notify\n", __func__);
+		last_kmsg_thermal_shutdown();
+		pr_err("%s: thermal_shutdown notify end\n", __func__);
+	}
+#endif
+
+#ifdef CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR
+	if (type == THERMAL_TRIP_CRITICAL)
+		set_shutdown_enable_dcap(&thermal->device);
+#endif
+
+	return 0;
+}
+
 static struct thermal_zone_device_ops mtktscpu_dev_ops = {
 	.bind = tscpu_bind,
 	.unbind = tscpu_unbind,
@@ -693,6 +716,7 @@ static struct thermal_zone_device_ops mtktscpu_dev_ops = {
 	.get_trip_type = tscpu_get_trip_type,
 	.get_trip_temp = tscpu_get_trip_temp,
 	.get_crit_temp = tscpu_get_crit_temp,
+	.notify = tscpu_thermal_notify,
 };
 
 static int tscpu_read_Tj_out(struct seq_file *m, void *v)

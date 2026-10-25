@@ -25,6 +25,10 @@
 #include <linux/uidgid.h>
 #include <tmp_bts.h>
 #include <linux/slab.h>
+
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+#include <linux/thermal_framework.h>
+#endif
 #if defined(CONFIG_MEDIATEK_MT6577_AUXADC)
 #include <linux/iio/consumer.h>
 #endif
@@ -916,6 +920,24 @@ struct thermal_zone_device *thermal, int *temperature)
 }
 
 /* bind callback functions to thermalzone */
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+static int mtkts_btsmdpa_thermal_notify(struct thermal_zone_device *thermal,
+					int trip, enum thermal_trip_type type)
+{
+	if (type == THERMAL_TRIP_CRITICAL) {
+		pr_err("%s: thermal_shutdown notify\n", __func__);
+		last_kmsg_thermal_shutdown();
+		pr_err("%s: thermal_shutdown notify end\n", __func__);
+
+#ifdef CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR
+		set_shutdown_enable_dcap(&thermal->device);
+#endif
+	}
+
+	return 0;
+}
+#endif
+
 static struct thermal_zone_device_ops mtkts_btsmdpa_dev_ops = {
 	.bind = mtkts_btsmdpa_bind,
 	.unbind = mtkts_btsmdpa_unbind,
@@ -925,6 +947,9 @@ static struct thermal_zone_device_ops mtkts_btsmdpa_dev_ops = {
 	.get_trip_type = mtkts_btsmdpa_get_trip_type,
 	.get_trip_temp = mtkts_btsmdpa_get_trip_temp,
 	.get_crit_temp = mtkts_btsmdpa_get_crit_temp,
+#if defined(CONFIG_VIRTUAL_SENSOR_THERMAL) || defined(CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR)
+	.notify = mtkts_btsmdpa_thermal_notify,
+#endif
 };
 
 
