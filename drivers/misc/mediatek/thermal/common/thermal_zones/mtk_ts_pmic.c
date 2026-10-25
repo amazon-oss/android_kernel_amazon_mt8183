@@ -692,6 +692,7 @@ static int mtk_ts_pmic_probe(struct platform_device *pdev)
 	 *				"Need to checking this !!!!!\n");
 	 */
 #if (defined(CONFIG_MACH_MT6739)  \
+	|| defined(CONFIG_MACH_MT6771) \
 	|| defined(CONFIG_MACH_MT6877) \
 	|| defined(CONFIG_MACH_MT6853)    \
 	|| defined(CONFIG_MACH_MT6873)    \
