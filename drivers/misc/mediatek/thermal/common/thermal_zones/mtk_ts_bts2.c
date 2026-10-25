@@ -34,7 +34,7 @@
 #include <tmp_bts.h>
 #include <linux/slab.h>
 #ifdef CONFIG_AMZN_THERMAL_VIRTUAL_SENSOR
-#include "mt-plat/charger_class.h"
+#include "mt-plat/v1/charger_class.h"
 #endif
 
 #ifdef CONFIG_AMAZON_SIGN_OF_LIFE
