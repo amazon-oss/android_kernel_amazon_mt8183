@@ -21,3 +21,11 @@ config ACCDET_SUPPORT_EINT0
 	  If you just want to use MediaTek PMIC ACCDET EINT0,
 	  say Y.
 	  If unsure, say N.
+
+config ACCDET_TS3A226AE
+	bool "MediaTek ACCDET ts3a226ae"
+	help
+	  TS3A226AE support for MediaTek SOC
+	  If you want to use TS3A226AE
+	  say Y here.
+	  If unsure, say N.

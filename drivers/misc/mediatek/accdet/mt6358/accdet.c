@@ -8,6 +8,9 @@
 #ifdef CONFIG_ACCDET_EINT
 #include <linux/of_gpio.h>
 #endif
+#ifdef CONFIG_ACCDET_TS3A226AE
+#include <linux/pinctrl/consumer.h>
+#endif
 #include <linux/timer.h>
 #include <linux/of.h>
 #include <linux/of_irq.h>
@@ -164,6 +167,27 @@ static struct pinctrl *accdet_pinctrl;
 static struct pinctrl_state *pins_eint;
 static u32 gpiopin, gpio_headset_deb;
 static u32 accdet_irq;
+#endif
+
+#ifdef CONFIG_ACCDET_TS3A226AE
+struct typeswitch_gpio_attr {
+	const char *name;
+	bool gpio_prepare;
+	struct pinctrl_state *gpioctrl;
+};
+
+enum typeswitch_gpio_type {
+	GPIO_TS3A226AE_OFF = 0,
+	GPIO_TS3A226AE_ON,
+	GPIO_NUM
+};
+
+static struct typeswitch_gpio_attr typeswitch_gpios[GPIO_NUM] = {
+	[GPIO_TS3A226AE_OFF] = {"typeswitch_off", false, NULL},
+	[GPIO_TS3A226AE_ON] = {"typeswitch_on", false, NULL},
+};
+
+static struct pinctrl *pinctrl_switchIC;
 #endif
 
 /* accdet FSM State & lock*/
@@ -1246,6 +1270,58 @@ static void dis_micbias_work_callback(struct work_struct *work)
 }
 #endif /* end of #if PMIC_ACCDET_KERNEL */
 
+#ifdef CONFIG_ACCDET_TS3A226AE
+static int accdet_TS3A226AE_setup_gpio(struct platform_device *device)
+{
+	int index_gpio = 0;
+	int ret;
+
+	pinctrl_switchIC = devm_pinctrl_get(&device->dev);
+	if (IS_ERR(pinctrl_switchIC)) {
+		ret = PTR_ERR(pinctrl_switchIC);
+		pr_notice("accdet Cannot find pinctrl_switchIC ret = %d!\n", ret);
+		return ret;
+	}
+	for (index_gpio = 0; index_gpio < ARRAY_SIZE(typeswitch_gpios); index_gpio++) {
+		typeswitch_gpios[index_gpio].gpioctrl =
+			pinctrl_lookup_state(pinctrl_switchIC,
+			typeswitch_gpios[index_gpio].name);
+		if (IS_ERR(typeswitch_gpios[index_gpio].gpioctrl)) {
+			ret = PTR_ERR(typeswitch_gpios[index_gpio].gpioctrl);
+			pr_notice("accdet %s pinctrl_lookup_state %s fail %d\n",
+				 __func__, typeswitch_gpios[index_gpio].name, ret);
+		} else {
+			typeswitch_gpios[index_gpio].gpio_prepare = true;
+			pr_debug("accdet %s pinctrl_lookup_state %s success!\n",
+				 __func__, typeswitch_gpios[index_gpio].name);
+		}
+	}
+	return 0;
+}
+
+static void accdet_TS3A226AE_enable(void)
+{
+	if (typeswitch_gpios[GPIO_TS3A226AE_ON].gpio_prepare) {
+		pinctrl_select_state(pinctrl_switchIC,
+			typeswitch_gpios[GPIO_TS3A226AE_ON].gpioctrl);
+		pr_info("accdet set aud_gpios[GPIO_TS3A226AE_ON] pins\n");
+	} else {
+		pr_info("accdet aud_gpios[GPIO_TS3A226AE_ON] pins are not prepared!\n");
+	}
+}
+
+static void accdet_TS3A226AE_disable(void)
+{
+	if (typeswitch_gpios[GPIO_TS3A226AE_OFF].gpio_prepare) {
+		pinctrl_select_state(pinctrl_switchIC,
+			typeswitch_gpios[GPIO_TS3A226AE_OFF].gpioctrl);
+		pr_info("accdet set aud_gpios[GPIO_TS3A226AE_OFF] pins\n");
+	} else {
+		pr_info("accdet aud_gpios[GPIO_TS3A226AE_OFF] pins are not prepared!\n");
+	}
+}
+#endif
+
 #if PMIC_ACCDET_KERNEL
 static void eint_work_callback(struct work_struct *work)
 #else
@@ -1262,6 +1338,11 @@ static void eint_work_callback(void)
 		mutex_unlock(&accdet_eint_irq_sync_mutex);
 		__pm_wakeup_event(accdet_timer_lock,
 			jiffies_to_msecs(7 * HZ));
+#ifdef CONFIG_ACCDET_TS3A226AE
+		accdet_TS3A226AE_enable();
+		pr_info("accdet TS3A226AE enable!\n");
+		msleep(100);
+#endif
 
 		accdet_init();
 
@@ -1286,6 +1367,10 @@ static void eint_work_callback(void)
 		eint_accdet_sync_flag = false;
 		mutex_unlock(&accdet_eint_irq_sync_mutex);
 		del_timer_sync(&micbias_timer);
+#ifdef CONFIG_ACCDET_TS3A226AE
+		accdet_TS3A226AE_disable();
+		pr_info("accdet TS3A226AE disable!\n");
+#endif
 
 		/* clc Accdet PWM idle */
 		pmic_write(ACCDET_STATE_SWCTRL,
@@ -2456,6 +2541,9 @@ int mt_accdet_probe(struct platform_device *dev)
 		pr_notice("%s ap eint setup fail.ret:%d\n", __func__, ret);
 		goto err_eint_setup;
 	}
+#endif
+#ifdef CONFIG_ACCDET_TS3A226AE
+	accdet_TS3A226AE_setup_gpio(dev);
 #endif
 	atomic_set(&accdet_first, 1);
 	mod_timer(&accdet_init_timer, (jiffies + ACCDET_INIT_WAIT_TIMER));
