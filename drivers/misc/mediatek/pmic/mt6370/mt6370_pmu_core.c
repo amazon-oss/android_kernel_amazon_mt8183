@@ -13,6 +13,8 @@
 
 #include "inc/mt6370_pmu.h"
 #include "inc/mt6370_pmu_core.h"
+#include "inc/mt6370_pmu_charger.h"
+#include <mt-plat/v1/mtk_charger.h>
 #ifdef CONFIG_MT6370_SUPPORT_SYSCORE
 #include <linux/syscore_ops.h>
 #endif
@@ -191,6 +193,11 @@ static void mt6370_pmu_core_syscore_shutdown(void)
 	if (ret < 0)
 		dev_err(g_core_data->dev, "pmu core reset fail\n");
 	dev_info(g_core_data->dev, "pmu core shutdown.\n");
+
+	if (mtk_chr_is_dcap_enable())
+		mt6370_pmu_reg_clr_bit(g_core_data->chip, MT6370_PMU_REG_CHGCTRL2,
+			MT6370_MASK_CHG_EN);
+
 }
 
 static struct syscore_ops mt6370_syscore_ops = {
@@ -269,6 +276,8 @@ static void mt6370_pmu_core_shutdown(struct platform_device *pdev)
 	ret = mt6370_pmu_core_reset(core_data);
 	if (ret < 0)
 		dev_err(core_data->dev, "pmu core reset fail\n");
+	if (mtk_chr_is_dcap_enable())
+		mt6370_pmu_reg_clr_bit(core_data->chip, MT6370_PMU_REG_CHGCTRL2, MT6370_MASK_CHG_EN);
 }
 #endif
 

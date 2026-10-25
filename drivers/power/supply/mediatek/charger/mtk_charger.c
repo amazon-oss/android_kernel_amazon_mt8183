@@ -60,6 +60,7 @@
 #include <mt-plat/v1/charger_type.h>
 #include <mt-plat/v1/mtk_battery.h>
 #include <mt-plat/mtk_boot.h>
+#include <mt-plat/upmu_common.h>
 #include <pmic.h>
 #include <mtk_gauge_time_service.h>
 
@@ -106,6 +107,14 @@ bool is_power_path_supported(void)
 
 	if (pinfo->data.power_path_support == true)
 		return true;
+
+	return false;
+}
+
+bool mtk_chr_is_dcap_enable(void)
+{
+	if (pinfo != NULL)
+		return pinfo->dcap_enable;
 
 	return false;
 }
@@ -456,6 +465,22 @@ int charger_manager_enable_charging(struct charger_consumer *consumer,
 	ret = _charger_manager_enable_charging(consumer, idx, en);
 	mutex_unlock(&info->charger_lock);
 	return ret;
+}
+
+int charger_manager_enable_dcap(struct charger_consumer *consumer,
+		int idx, bool en)
+{
+	struct charger_manager *info = consumer->cm;
+
+	if (info != NULL) {
+		if (info->dcap_support) {
+			pmic_charger_auto_on(!en);
+			info->dcap_enable = true;
+		}
+		chr_err("%s:dcap_enable=%d\n", __func__, info->dcap_enable);
+	}
+
+	return 0;
 }
 
 int charger_manager_set_input_current_limit(struct charger_consumer *consumer,
@@ -2397,6 +2422,7 @@ static int mtk_charger_parse_dt(struct charger_manager *info,
 	info->enable_pe_4 = of_property_read_bool(np, "enable_pe_4");
 	info->enable_pe_5 = of_property_read_bool(np, "enable_pe_5");
 	info->enable_type_c = of_property_read_bool(np, "enable_type_c");
+	info->dcap_support = of_property_read_bool(np, "dcap_support");
 	info->enable_dynamic_mivr =
 			of_property_read_bool(np, "enable_dynamic_mivr");
 	info->disable_pd_dual = of_property_read_bool(np, "disable_pd_dual");

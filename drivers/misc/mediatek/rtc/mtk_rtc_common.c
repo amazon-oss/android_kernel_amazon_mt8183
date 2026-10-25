@@ -440,7 +440,7 @@ void rtc_bbpu_power_down(void)
 	unsigned char exist;
 
 	mtk_chr_is_charger_exist(&exist);
-	if (exist == 1)
+	if (exist == 1 && !mtk_chr_is_dcap_enable())
 		charger_status = true;
 	else
 		charger_status = false;

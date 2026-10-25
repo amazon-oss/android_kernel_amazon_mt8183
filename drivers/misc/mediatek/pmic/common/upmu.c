@@ -457,6 +457,11 @@ void __attribute__ ((weak)) pmic_enable_smart_reset(unsigned char smart_en,
 	pr_notice("[%s] smart reset not support!\n", __func__);
 }
 
+void __attribute__ ((weak)) pmic_charger_auto_on(bool bEn)
+{
+	pr_notice("[%s] auto on not support!\n", __func__);
+}
+
 void __attribute__ ((weak)) enable_bat_temp_det(bool en)
 {
 
