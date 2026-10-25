@@ -163,3 +163,4 @@ endif
 endif
 
 obj-$(CONFIG_SND_SOC_MT8183_ATHENA_MACH) += athena-machine.o
+obj-$(CONFIG_SND_SOC_AMZN_MT8183_MACH) += amzn-mt8183-machine.o

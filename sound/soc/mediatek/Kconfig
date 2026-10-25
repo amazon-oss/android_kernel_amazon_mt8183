@@ -352,6 +352,14 @@ config SND_SOC_MT8183_ATHENA_MACH
 	  Select Y if you have such device.
 	  If unsure select "N".
 
+config SND_SOC_AMZN_MT8183_MACH
+	tristate "ASoC Audio driver for Amazon MT8183 tablets"
+	depends on !SND_SOC_MTK_SOC_MACHINE
+	help
+	  This adds support for ASoC machine driver for maverick and trona.
+	  Select Y if you have such device.
+	  If unsure select "N".
+
 config MTK_SND_SOC_CODEC
 	string "String for Mediatek audio codec"
 	help
