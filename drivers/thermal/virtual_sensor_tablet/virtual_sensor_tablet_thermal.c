@@ -66,9 +66,10 @@ static unsigned int virtual_sensor_nums;
 static struct vs_thermal_platform_data *virtual_sensor_thermal_data;
 
 #ifdef CONFIG_THERMAL_FOD
-#include "mt-plat/charger_type.h"
-#include "mt-plat/charger_class.h"
+#include "mt-plat/v1/charger_type.h"
+#include "mt-plat/v1/charger_class.h"
 #include <linux/of_platform.h>
+#include <linux/pinctrl/consumer.h>
 
 #define FOD_THERMAL_NAME "virtual_sensor4"
 struct pinctrl *fod_vs_pctl;
@@ -629,7 +630,7 @@ static int virtual_sensor_thermal_set_mode(struct thermal_zone_device *thermal,
 		mutex_lock(&tzone->tz->lock);
 		tzone->tz->polling_delay = 0;
 		mutex_unlock(&tzone->tz->lock);
-		thermal_zone_device_update(tzone->tz);
+		thermal_zone_device_update(tzone->tz, THERMAL_EVENT_UNSPECIFIED);
 		list_for_each_entry(tdev, &pdata->ts_list, node) {
 			tdev->first_data_get = 0;
 		}
@@ -987,10 +988,10 @@ static ssize_t polling_store(struct device *dev, struct device_attribute *attr,
 		g_fod->polling_interval = polling_delay;
 		wireless_charger_dev_get_online(get_charger_by_name("wireless_chg"), &wpc_online);
 		if (wpc_online)
-			thermal_zone_device_update(thermal);
+			thermal_zone_device_update(thermal, THERMAL_EVENT_UNSPECIFIED);
 	} else
 #endif
-		thermal_zone_device_update(thermal);
+		thermal_zone_device_update(thermal, THERMAL_EVENT_UNSPECIFIED);
 	mutex_unlock(&therm_lock);
 	return count;
 }
@@ -1309,7 +1310,7 @@ static void virtual_sensor_thermal_work(struct work_struct *work)
 	if (!pdata)
 		return;
 	if (pdata->mode == THERMAL_DEVICE_ENABLED)
-		thermal_zone_device_update(tzone->tz);
+		thermal_zone_device_update(tzone->tz, THERMAL_EVENT_UNSPECIFIED);
 	mutex_unlock(&therm_lock);
 }
 
@@ -1534,7 +1535,7 @@ static int vs_thermal_rise_rate_kthread(void *data)
 	while (true) {
 		msleep(pdata->rr->interval);
 		if (pdata->mode == THERMAL_DEVICE_ENABLED)
-			thermal_zone_device_update(thermal);
+			thermal_zone_device_update(thermal, THERMAL_EVENT_UNSPECIFIED);
 	}
 
 	return 0;

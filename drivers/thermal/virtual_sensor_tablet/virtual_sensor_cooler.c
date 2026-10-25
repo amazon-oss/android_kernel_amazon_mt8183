@@ -25,7 +25,7 @@
 #include <linux/slab.h>
 #include <linux/thermal_framework.h>
 #ifdef CONFIG_THERMAL_FOD
-#include "mt-plat/charger_type.h"
+#include "mt-plat/v1/charger_type.h"
 #define POLICY_BPP_IDX 1
 #define POLICY_EPP_IDX 2
 #define POLICY_MFA_IDX 3
@@ -92,7 +92,7 @@ static int virtual_sensor_set_cur_state(struct thermal_cooling_device *cdev,
 			return -ENODEV;
 		}
 
-		ret = power_supply_get_property(chg_psy, POWER_SUPPLY_PROP_CHARGER_TYPE, &propval);
+		ret = power_supply_get_property(chg_psy, POWER_SUPPLY_PROP_CHARGE_TYPE, &propval);
 		if (ret < 0) {
 			pr_err("[FOD_INFO] : get psy type failed, ret = %d\n",
 				__func__, ret);

@@ -19,13 +19,13 @@
 #include "tscpu_settings.h"
 #include <tspmic_settings.h>
 #include "mt-plat/mtk_wcn_cmb_stub.h"
-#include "mach/mtk_ppm_api.h"
+#include "mtk_ppm_api.h"
 #include <ap_thermal_limit.h>
-#include <mt-plat/mtk_charger.h>
+#include <mt-plat/v1/mtk_charger.h>
 #ifdef CONFIG_AMAZON_LD_SWITCH
 #include <misc/amzn_ld_switch.h>
 #endif
-#include <mt-plat/mtk_battery.h>
+#include <mt-plat/v1/mtk_battery.h>
 
 void custom_ppm_cpu_thermal_protect(unsigned int budget);
 

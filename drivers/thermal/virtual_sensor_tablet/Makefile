@@ -12,6 +12,8 @@ ccflags-y  += -I$(srctree)/drivers/misc/mediatek/include/
 ccflags-y  += -I$(srctree)/drivers/misc/mediatek/include/mt-plat
 ccflags-y  += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include/
 ccflags-y  += -I$(srctree)/drivers/thermal/
+ccflags-y  += -I$(srctree)/drivers/misc/mediatek/base/power/include/ppm_v3/
+ccflags-y  += -I$(srctree)/drivers/gpu/mediatek/gpufreq/include/
 
 # platform thermal drivers
 obj-y += virtual_sensor_tablet_thermal.o
