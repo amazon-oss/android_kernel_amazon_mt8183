@@ -15,6 +15,9 @@
 #include "mtk_ppm_internal.h"
 
 
+static unsigned int custom_limited_power = INT_MAX;
+static unsigned int mtk_limited_power = INT_MAX;
+
 static void ppm_thermal_update_limit_cb(void);
 static void ppm_thermal_status_change_cb(bool enable);
 
@@ -30,12 +33,21 @@ static struct ppm_policy_data thermal_policy = {
 	.status_change_cb	= ppm_thermal_status_change_cb,
 };
 
-void mt_ppm_cpu_thermal_protect(unsigned int limited_power)
+static void mt_ppm_cpu_thermal_protect_do(void)
 {
+	unsigned int limited_power;
 	FUNC_ENTER(FUNC_LV_POLICY);
 
-	ppm_ver("Get budget from thermal => limited_power = %d\n",
-		limited_power);
+	if (custom_limited_power >= mt_ppm_thermal_get_max_power())
+		custom_limited_power = 0;
+
+	if (mtk_limited_power >= mt_ppm_thermal_get_max_power())
+		mtk_limited_power = 0;
+
+	ppm_ver("custom_limited_power = %d\n", custom_limited_power);
+	ppm_ver("mtk_limited_power = %d\n", mtk_limited_power);
+
+	limited_power = (custom_limited_power == 0 || mtk_limited_power == 0) ? max(custom_limited_power, mtk_limited_power) : min(custom_limited_power, mtk_limited_power);
 
 	ppm_lock(&thermal_policy.lock);
 
@@ -58,6 +70,18 @@ void mt_ppm_cpu_thermal_protect(unsigned int limited_power)
 
 end:
 	FUNC_EXIT(FUNC_LV_POLICY);
+}
+
+void mt_ppm_cpu_thermal_protect(unsigned int limited_power)
+{
+	mtk_limited_power = limited_power;
+	mt_ppm_cpu_thermal_protect_do();
+}
+
+void custom_ppm_cpu_thermal_protect(unsigned int limited_power)
+{
+	custom_limited_power = limited_power;
+	mt_ppm_cpu_thermal_protect_do();
 }
 
 unsigned int mt_ppm_thermal_get_min_power(void)
