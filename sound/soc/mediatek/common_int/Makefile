@@ -96,6 +96,6 @@ obj-y += mtk-soc-pcm-mrgrx.o mtk-soc-pcm-mrgrx-awb.o mtk-soc-pcm-fm-i2s.o mtk-so
 obj-y += mtk-soc-pcm-dl1-awb.o mtk-soc-pcm-dl1-bt.o mtk-soc-pcm-bt-dai.o
 obj-y += mtk-soc-dai-stub.o mtk-soc-dai-routing.o mtk-soc-codec-dummy.o mtk-soc-pcm-fmtx.o mtk-soc-tdm-capture.o
 obj-y += mtk-soc-pcm-hp-impedance.o
-obj-y += mtk-soc-machine.o
+obj-$(CONFIG_SND_SOC_MTK_SOC_MACHINE) += mtk-soc-machine.o
 
 endif

@@ -336,6 +336,14 @@ config SND_PAM8908_HP_AMP
 	  If you say Y, enable PAM8908JER HEADPHONE AMP.
 	  This is headphone amp.
 
+config SND_SOC_MTK_SOC_MACHINE
+	bool "MediaTek ASoC machine driver"
+	depends on MTK_SND_SOC_NEW_ARCH
+	default y
+	help
+	  Build generic MediaTek ASoC machine driver.
+	  Say N if the board has its own machine driver.
+
 config MTK_SND_SOC_CODEC
 	string "String for Mediatek audio codec"
 	help
