@@ -40,15 +40,15 @@
 #include <linux/of_gpio.h>
 #include <linux/kernel.h>
 #include <linux/mutex.h>
-#include <linux/switch.h>
+#include <linux/extcon-provider.h>
 #include <linux/firmware.h>
 #include <linux/input.h>
 #include <linux/fb.h>
 #include <linux/notifier.h>
 #include <linux/rtc.h>
 
-#include <mt-plat/charger_type.h>
-#include <mt-plat/charger_class.h>
+#include <mt-plat/v1/charger_type.h>
+#include <mt-plat/v1/charger_class.h>
 #include <mtk_charger_intf.h>
 #include <mt-plat/mtk_boot_common.h>
 
@@ -2564,7 +2564,7 @@ static int p9415_update_charge_type(struct p9415_dev *chip,
 		(struct charger_manager *) chip->consumer->cm;
 
 	ret = power_supply_get_property(chg_psy,
-		POWER_SUPPLY_PROP_CHARGER_TYPE, &propval);
+		POWER_SUPPLY_PROP_CHARGE_TYPE, &propval);
 	if (ret < 0) {
 		dev_err(chip->dev, "%s: get psy type failed, ret = %d\n",
 			__func__, ret);
@@ -2582,7 +2582,7 @@ static int p9415_update_charge_type(struct p9415_dev *chip,
 	chip->charger = type;
 	propval.intval = type;
 	ret = power_supply_set_property(chg_psy,
-		POWER_SUPPLY_PROP_CHARGER_TYPE, &propval);
+		POWER_SUPPLY_PROP_CHARGE_TYPE, &propval);
 	if (ret < 0)
 		dev_err(chip->dev, "%s: set psy type failed, ret = %d\n",
 			__func__, ret);
@@ -2628,17 +2628,24 @@ static int p9415_force_enable_charge(struct charger_device *chg_dev, bool en)
 	return 0;
 }
 
+static const unsigned int p9415_extcon_cable[] = {
+	EXTCON_DOCK,
+	EXTCON_NONE,
+};
+
 static void p9415_switch_set_state(struct p9415_dev *chip,
 	enum dock_state_type set_state)
 {
 	int cur_state;
 
 	mutex_lock(&chip->switch_lock);
-	cur_state = switch_get_state(&chip->dock_state);
+	cur_state = extcon_get_state(chip->dock_state, EXTCON_DOCK) ?
+		TYPE_DOCKED : TYPE_UNDOCKED;
 	if (cur_state != set_state) {
 		dev_info(chip->dev, "%s: dock state changed: %d -> %d\n",
 			__func__, cur_state, set_state);
-		switch_set_state(&chip->dock_state, set_state);
+		extcon_set_state_sync(chip->dock_state, EXTCON_DOCK,
+			set_state == TYPE_DOCKED);
 	} else
 		dev_info(chip->dev, "%s: state is same as %d, not need update\n",
 			__func__, set_state);
@@ -2785,7 +2792,7 @@ static int p9415_do_algorithm(struct charger_device *chg_dev, void *data)
 	struct p9415_dev *chip = dev_get_drvdata(&chg_dev->dev);
 	struct charger_manager *info = (struct charger_manager *)data;
 	struct charger_data *pdata;
-	int battery_temperature = info->battery_temperature;
+	int battery_temperature = info->battery_temp;
 	bool wpc_online;
 	int throttle_threshold = chip->throttle_threshold;
 	int throttle_hysteresis_threshold = chip->throttle_hysteresis_threshold;
@@ -3031,7 +3038,7 @@ static void p9415_do_fast_charging_work(struct work_struct *work)
 		if (chip->charger != WIRELESS_CHARGER_15W) {
 			cm->data.wpc_15w_charger_input_current = 500 * 1000;
 
-			ui_soc = battery_get_bat_uisoc();
+			ui_soc = battery_get_uisoc();
 			if (ui_soc < chip->adaptive_current_limit.start_soc) {
 				chip->on_step_charging = true;
 				getrawmonotonic(&chip->start_step_chg_time);
@@ -3200,7 +3207,7 @@ static bool p9415_skip_to_next_work(struct p9415_dev *chip)
 	if (chip->on_step_charging)
 		return true;
 
-	ui_soc = battery_get_bat_uisoc();
+	ui_soc = battery_get_uisoc();
 	if (ui_soc >= adaptive->start_soc)
 		adaptive->on_adaptive = true;
 	else
@@ -3339,7 +3346,7 @@ static int p9415_psy_get_property(struct power_supply *psy,
 			return -EINVAL;
 		}
 		ret = power_supply_get_property(chg_psy,
-			POWER_SUPPLY_PROP_CHARGER_TYPE, &propval);
+			POWER_SUPPLY_PROP_CHARGE_TYPE, &propval);
 		if (ret < 0) {
 			dev_err(chip->dev, "%s: get psy online failed.\n",
 				__func__);
@@ -3513,12 +3520,16 @@ static int p9415_probe(struct i2c_client *client,
 		goto out_remap;
 	}
 
-	chip->dock_state.name = "dock";
-	chip->dock_state.index = 0;
-	chip->dock_state.state = TYPE_UNDOCKED;
-	ret = switch_dev_register(&chip->dock_state);
+	chip->dock_state = devm_extcon_dev_allocate(chip->dev,
+		p9415_extcon_cable);
+	if (IS_ERR(chip->dock_state)) {
+		ret = PTR_ERR(chip->dock_state);
+		goto out_wpc_psy;
+	}
+
+	ret = devm_extcon_dev_register(chip->dev, chip->dock_state);
 	if (ret) {
-		dev_err(chip->dev, "%s: switch_dev_register dock_state Fail\n",
+		dev_err(chip->dev, "%s: extcon_dev_register dock_state Fail\n",
 			__func__);
 		goto out_wpc_psy;
 	}
@@ -3583,7 +3594,6 @@ out_charger:
 	if (chip->chg_dev)
 		charger_device_unregister(chip->chg_dev);
 out_switch:
-	switch_dev_unregister(&chip->dock_state);
 out_wpc_psy:
 	power_supply_unregister(chip->wpc_psy);
 out_remap:
@@ -3612,16 +3622,32 @@ static int p9415_remove(struct i2c_client *client)
 	sysfs_remove_group(&client->dev.kobj, &p9415_sysfs_group_attrs);
 	device_init_wakeup(chip->dev, false);
 	regmap_exit(chip->regmap);
-	switch_dev_unregister(&chip->dock_state);
 	power_supply_unregister(chip->wpc_psy);
 
 	return 0;
 }
 
+struct tag_bootmode {
+	u32 size;
+	u32 tag;
+	u32 bootmode;
+	u32 boottype;
+};
+
 static void p9415_shutdown(struct i2c_client *client)
 {
 	struct p9415_dev *chip = (struct p9415_dev *)i2c_get_clientdata(client);
-	unsigned int boot_mode = get_boot_mode();
+	struct device_node *boot_node = NULL;
+	struct tag_bootmode *tag = NULL;
+	unsigned int boot_mode = 0;
+
+	boot_node = of_parse_phandle(chip->dev->of_node, "bootmode", 0);
+	if (boot_node) {
+		tag = (struct tag_bootmode *)of_get_property(boot_node,
+							"atag,boot", NULL);
+		if (tag)
+			boot_mode = tag->bootmode;
+	}
 
 	if (boot_mode == KERNEL_POWER_OFF_CHARGING_BOOT
 			|| boot_mode == LOW_POWER_OFF_CHARGING_BOOT) {

@@ -133,6 +133,8 @@ obj-$(CONFIG_CHARGER_TPS65217)	+= tps65217_charger.o
 obj-$(CONFIG_AXP288_FUEL_GAUGE) += axp288_fuel_gauge.o
 obj-$(CONFIG_AXP288_CHARGER)	+= axp288_charger.o
 obj-$(CONFIG_CHARGER_IDT_P9415)	+= p9415.o
+CFLAGS_p9415.o += -I$(srctree)/drivers/power/supply/mediatek/charger
+CFLAGS_p9415.o += -I$(srctree)/drivers/power/supply/mediatek/misc
 
 ifeq ($(CONFIG_CUSTOM_BATTERY_EXTERNAL_CHANNEL),y)
 	obj-y += k6885v1_64_alpha/

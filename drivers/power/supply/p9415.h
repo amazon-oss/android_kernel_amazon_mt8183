@@ -418,7 +418,7 @@ struct p9415_dev {
 	struct p9415_fodcoeftype bpp_5w_fod[FOD_COEF_ARRY_LENGTH];
 	struct p9415_fodcoeftype epp_10w_fod[FOD_COEF_ARRY_LENGTH];
 	struct p9415_fodcoeftype bpp_plus_15w_fod[FOD_COEF_ARRY_LENGTH];
-	struct switch_dev dock_state;
+	struct extcon_dev *dock_state;
 	bool is_hv_adapter;
 	bool is_enabled;
 	u8 tx_adapter_type;
