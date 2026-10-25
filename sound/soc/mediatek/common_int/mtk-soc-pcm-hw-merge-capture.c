@@ -72,7 +72,7 @@ static bool mPrepareDone;
  */
 static int mtk_Hardware_merge_probe(struct platform_device *pdev);
 static int mtk_hardware_merge_pcm_close(struct snd_pcm_substream *substream);
-static int mtk_hardware_merge_data_probe(struct snd_soc_platform *platform);
+static int mtk_hardware_merge_data_probe(struct snd_soc_component *component);
 
 static struct snd_pcm_hardware mtk_hardware_merge_hardware = {
 	.info = (SNDRV_PCM_INFO_MMAP |
@@ -320,8 +320,8 @@ static int mtk_hardware_merge_pcm_trigger(
 }
 
 static int mtk_hardware_merge_pcm_copy(struct snd_pcm_substream *substream,
-				 int channel, snd_pcm_uframes_t pos,
-				 void __user *dst, snd_pcm_uframes_t count)
+				 int channel, unsigned long pos,
+				 void __user *dst, unsigned long count)
 {
 	return mtk_memblk_copy(substream, channel, pos, dst, count,
 		Hardware_Merge_Control_context,
@@ -329,8 +329,8 @@ static int mtk_hardware_merge_pcm_copy(struct snd_pcm_substream *substream,
 }
 
 static int mtk_hardware_merge_pcm_silence(struct snd_pcm_substream *substream,
-				    int channel, snd_pcm_uframes_t pos,
-				    snd_pcm_uframes_t count)
+				    int channel, unsigned long pos,
+				    unsigned long count)
 {
 	pr_warn("dummy_pcm_silence\n");
 	return 0; /* do nothing */
@@ -356,12 +356,13 @@ static struct snd_pcm_ops mtk_afe_hardware_merge_ops = {
 	.prepare =  mtk_hardware_merge_pcm_prepare,
 	.trigger =  mtk_hardware_merge_pcm_trigger,
 	.pointer =  mtk_hardware_merge_pcm_pointer,
-	.copy =     mtk_hardware_merge_pcm_copy,
-	.silence =  mtk_hardware_merge_pcm_silence,
+	.copy_user =     mtk_hardware_merge_pcm_copy,
+	.fill_silence =  mtk_hardware_merge_pcm_silence,
 	.page =     mtk_hardware_merge_pcm_page,
 };
 
-static struct snd_soc_platform_driver mtk_soc_platform = {
+static struct snd_soc_component_driver mtk_soc_component = {
+	.name       = AFE_PCM_NAME,
 	.ops        = &mtk_afe_hardware_merge_ops,
 	.probe      = mtk_hardware_merge_data_probe,
 };
@@ -378,14 +379,14 @@ static int mtk_Hardware_merge_probe(struct platform_device *pdev)
 		dev_set_name(&pdev->dev, "%s", MT_SOC_HW_MERGE_PCM);
 
 	pr_warn("%s: dev name %s\n", __func__, dev_name(&pdev->dev));
-	return snd_soc_register_platform(&pdev->dev,
-					 &mtk_soc_platform);
+	return snd_soc_register_component(&pdev->dev,
+					  &mtk_soc_component, NULL, 0);
 }
 
-static int mtk_hardware_merge_data_probe(struct snd_soc_platform *platform)
+static int mtk_hardware_merge_data_probe(struct snd_soc_component *component)
 {
 	pr_warn("mtk_hardware_merge_data_probe\n");
-	AudDrv_Allocate_mem_Buffer(platform->dev,
+	AudDrv_Allocate_mem_Buffer(component->dev,
 				Soc_Aud_Digital_Block_MEM_VUL_DATA2,
 				UL1_MAX_BUFFER_SIZE);
 	Hardware_Merge_Capture_dma_buf =  Get_Mem_Buffer(
@@ -397,7 +398,7 @@ static int mtk_hardware_merge_data_probe(struct snd_soc_platform *platform)
 static int mtk_hardware_merge_remove(struct platform_device *pdev)
 {
 	pr_debug("%s\n", __func__);
-	snd_soc_unregister_platform(&pdev->dev);
+	snd_soc_unregister_component(&pdev->dev);
 	return 0;
 }
 
@@ -420,28 +421,11 @@ static struct platform_driver mtk_afe_hardware_merge_driver = {
 	.remove = mtk_hardware_merge_remove,
 };
 
-#ifndef CONFIG_OF
-static struct platform_device *soc_mtkafe_hardware_merge_dev;
-#endif
-
 static int __init mtk_soc_hardware_merge_platform_init(void)
 {
 	int ret = 0;
 
 	pr_warn("%s\n", __func__);
-#ifndef CONFIG_OF
-	soc_mtkafe_hardware_merge_dev = platform_device_alloc(
-				MT_SOC_HW_MERGE_PCM, -1);
-	if (!soc_mtkafe_hardware_merge_dev)
-		return -ENOMEM;
-
-	ret = platform_device_add(soc_mtkafe_hardware_merge_dev);
-	if (ret != 0) {
-		platform_device_put(soc_mtkafe_hardware_merge_dev);
-		return ret;
-	}
-#endif
-
 	ret = platform_driver_register(&mtk_afe_hardware_merge_driver);
 	return ret;
 }
