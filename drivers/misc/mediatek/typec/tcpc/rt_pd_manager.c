@@ -92,6 +92,16 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 			rpmd->sink_mv_old = rpmd->sink_mv_new;
 			rpmd->sink_ma_old = rpmd->sink_ma_new;
 #ifdef ADAPT_CHARGER_V1
+			if (rpmd->sink_mv_new && rpmd->sink_ma_new) {
+				wireless_charger_dev_force_en_charge(get_charger_by_name("wireless_chg"), false);
+				wireless_charger_dev_set_wpc_en(
+					get_charger_by_name("wireless_chg"),
+					false);
+			} else {
+				wireless_charger_dev_set_wpc_en(
+					get_charger_by_name("wireless_chg"),
+					true);
+			}
 			charger_manager_enable_power_path(
 				rpmd->chg_consumer, MAIN_CHARGER, true);
 #else

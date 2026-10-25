@@ -5104,6 +5104,7 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 	struct mt6370_pmu_charger_data *chg_data =
 		container_of(nb, struct mt6370_pmu_charger_data, pd_nb);
 	uint8_t old_state = TYPEC_UNATTACHED, new_state = TYPEC_UNATTACHED;
+	bool wpc_online = false;
 
 	switch (event) {
 	case TCP_NOTIFY_SINK_VBUS:
@@ -5120,6 +5121,13 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 		     new_state == TYPEC_ATTACHED_NORP_SRC ||
 		     new_state == TYPEC_ATTACHED_CUSTOM_SRC ||
 		     new_state == TYPEC_ATTACHED_DBGACC_SNK)) {
+
+			wireless_charger_dev_get_online(get_charger_by_name("wireless_chg"), &wpc_online);
+			if (wpc_online && new_state == TYPEC_ATTACHED_NORP_SRC) {
+				pr_info("WPC online, ignore NORP.SRC\n");
+				return NOTIFY_DONE;
+			}
+
 			dev_info(chg_data->dev,
 				 "%s Charger plug in, polarity = %d\n",
 				 __func__, noti->typec_state.polarity);

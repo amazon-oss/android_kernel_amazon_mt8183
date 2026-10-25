@@ -400,6 +400,67 @@ int charger_dev_enable_input_current_limit_calibration(
 }
 EXPORT_SYMBOL(charger_dev_enable_input_current_limit_calibration);
 
+int wireless_charger_dev_get_online(struct charger_device *chg_dev, bool *stat)
+{
+	if (chg_dev != NULL && chg_dev->ops != NULL &&
+			chg_dev->ops->get_wpc_online)
+		return chg_dev->ops->get_wpc_online(chg_dev, stat);
+
+	return -ENOTSUPP;
+}
+EXPORT_SYMBOL(wireless_charger_dev_get_online);
+
+int wireless_charger_dev_do_algorithm(
+		struct charger_device *chg_dev, void *data)
+{
+	if (chg_dev != NULL && chg_dev->ops != NULL &&
+			chg_dev->ops->do_wpc_algorithm)
+		return chg_dev->ops->do_wpc_algorithm(chg_dev, data);
+
+	return -ENOTSUPP;
+}
+EXPORT_SYMBOL(wireless_charger_dev_do_algorithm);
+
+int wireless_charger_dev_force_en_charge(struct charger_device *chg_dev, bool en)
+{
+	if (chg_dev != NULL && chg_dev->ops != NULL &&
+			chg_dev->ops->force_enable_wpc_charge)
+		return chg_dev->ops->force_enable_wpc_charge(chg_dev, en);
+
+	return -ENOTSUPP;
+}
+EXPORT_SYMBOL(wireless_charger_dev_force_en_charge);
+
+int wireless_charger_dev_get_temp(struct charger_device *chg_dev)
+{
+	if (chg_dev != NULL && chg_dev->ops != NULL &&
+			chg_dev->ops->get_temp)
+		return chg_dev->ops->get_temp(chg_dev);
+
+	return -ENOTSUPP;
+}
+EXPORT_SYMBOL(wireless_charger_dev_get_temp);
+
+int wireless_charger_dev_set_vout_en(struct charger_device *chg_dev, bool en)
+{
+	if (chg_dev != NULL && chg_dev->ops != NULL &&
+			chg_dev->ops->set_vout_en)
+		return chg_dev->ops->set_vout_en(chg_dev, en);
+
+	return -ENOTSUPP;
+}
+EXPORT_SYMBOL(wireless_charger_dev_set_vout_en);
+
+int wireless_charger_dev_set_wpc_en(struct charger_device *chg_dev, bool en)
+{
+	if (chg_dev != NULL && chg_dev->ops != NULL &&
+			chg_dev->ops->set_wpc_en)
+		return chg_dev->ops->set_wpc_en(chg_dev, en);
+
+	return -ENOTSUPP;
+}
+EXPORT_SYMBOL(wireless_charger_dev_set_wpc_en);
+
 int charger_dev_get_adc(struct charger_device *charger_dev,
 	enum adc_channel chan, int *min, int *max)
 {

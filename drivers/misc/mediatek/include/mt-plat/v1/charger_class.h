@@ -178,6 +178,14 @@ struct charger_ops {
 
 	int (*enable_input_current_limit_calibration)(
 		struct charger_device *dev, bool en);
+
+	/* WPC */
+	int (*get_wpc_online)(struct charger_device *dev, bool *stat);
+	int (*do_wpc_algorithm)(struct charger_device *dev, void *data);
+	int (*force_enable_wpc_charge)(struct charger_device *dev, bool en);
+	int (*get_temp)(struct charger_device *dev);
+	int (*set_vout_en)(struct charger_device *dev, bool en);
+	int (*set_wpc_en)(struct charger_device *dev, bool en);
 };
 
 static inline void *charger_dev_get_drvdata(
@@ -281,6 +289,13 @@ extern int charger_dev_enable_ir_comp(
 	struct charger_device *charger_dev, bool en);
 extern int charger_dev_enable_input_current_limit_calibration(
 	struct charger_device *charger_dev, bool en);
+/* WPC */
+extern int wireless_charger_dev_get_online(struct charger_device *chg_dev, bool *stat);
+extern int wireless_charger_dev_do_algorithm(struct charger_device *chg_dev, void *data);
+extern int wireless_charger_dev_force_en_charge(struct charger_device *chg_dev, bool en);
+extern int wireless_charger_dev_set_vout_en(struct charger_device *chg_dev, bool en);
+extern int wireless_charger_dev_set_wpc_en(
+	struct charger_device *chg_dev, bool en);
 
 /* PE+/PE+2.0 */
 extern int charger_dev_send_ta_current_pattern(

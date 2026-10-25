@@ -168,6 +168,13 @@ static int adapter_power_detection(struct charger_manager *info)
 	static const char * const category_text[] = {
 		"5W", "7.5W", "9W", "12W", "15W"
 	};
+	bool wpc_online = false;
+
+	wireless_charger_dev_get_online(get_charger_by_name("wireless_chg"),
+		&wpc_online);
+
+	if (wpc_online)
+		return 0;
 
 	if (!det->en)
 		return 0;
@@ -242,6 +249,7 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 	struct switch_charging_alg_data *swchgalg = info->algorithm_data;
 	u32 ichg1_min = 0, aicr1_min = 0;
 	int ret = 0;
+	bool wpc_online = false;
 
 	struct device *dev = NULL;
 	struct device_node *boot_node = NULL;
@@ -270,12 +278,15 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 		return;
 	}
 
+	wireless_charger_dev_get_online(get_charger_by_name("wireless_chg"),
+		&wpc_online);
 	pdata = &info->chg1_data;
 	mutex_lock(&swchgalg->ichg_aicr_access_mutex);
 
 	/* AICL */
 	if (!mtk_pe20_get_is_connect(info) && !mtk_pe_get_is_connect(info) &&
-	    !mtk_is_TA_support_pd_pps(info) && !mtk_pdc_check_charger(info)) {
+	    !mtk_is_TA_support_pd_pps(info) && !mtk_pdc_check_charger(info) &&
+	    !wpc_online) {
 		charger_dev_run_aicl(info->chg1_dev,
 				&pdata->input_current_limit_by_aicl);
 		if (info->enable_dynamic_mivr) {
@@ -430,6 +441,27 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 				info->data.apple_2_1a_charger_current;
 		pdata->charging_current_limit =
 				info->data.apple_2_1a_charger_current;
+	} else if (info->chr_type == WIRELESS_CHARGER_DEFAULT) {
+		pdata->input_current_limit = 500000; /* 500mA */
+		pdata->charging_current_limit = info->data.wpc_5w_charger_current;
+	} else if (info->chr_type == WIRELESS_CHARGER_5W) {
+		pdata->input_current_limit = info->data.wpc_5w_charger_input_current;
+		pdata->charging_current_limit = info->data.wpc_5w_charger_current;
+	} else if (info->chr_type == WIRELESS_CHARGER_10W) {
+		pdata->input_current_limit = info->data.wpc_10w_charger_input_current;
+		pdata->charging_current_limit = info->data.wpc_10w_charger_current;
+	} else if (info->chr_type == WIRELESS_CHARGER_15W) {
+		pdata->input_current_limit = info->data.wpc_15w_charger_input_current;
+		pdata->charging_current_limit = info->data.wpc_15w_charger_current;
+	}
+
+	/* for throttle wireless charging power */
+	if (wpc_online && (pdata->wireless_input_current_limit != -1)) {
+		if (pdata->wireless_input_current_limit <
+				pdata->input_current_limit) {
+			pdata->input_current_limit =
+				pdata->wireless_input_current_limit;
+		}
 	}
 
 	if (info->enable_sw_jeita) {
@@ -440,6 +472,40 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 			if (info->sw_jeita.sm == TEMP_T0_TO_T1) {
 				pdata->charging_current_limit =
 				info->data.temp_t0_charging_current_limit;
+			}
+		}
+	}
+
+	if (pdata->thermal_input_power_limit != -1 &&
+		wpc_online) {
+		struct power_supply *psy;
+		int input_power_limit =
+				pdata->thermal_input_power_limit;
+		int iusb_ua = 0;
+		union power_supply_propval wpc_vout;
+		enum charger_type chr_type = info->chr_type;
+		const int max_input_power_bpp_mw = 5000;
+		const int max_input_power_epp_mw = 10000;
+		const int max_input_power_bpp_plus_mw = 15000;
+
+		if (chr_type == WIRELESS_CHARGER_15W)
+			input_power_limit = min(input_power_limit,
+				max_input_power_bpp_plus_mw);
+		else if (chr_type == WIRELESS_CHARGER_10W)
+			input_power_limit = min(input_power_limit,
+				max_input_power_epp_mw);
+		else
+			input_power_limit = min(input_power_limit,
+				max_input_power_bpp_mw);
+
+		psy = power_supply_get_by_name("Wireless");
+		if (psy != NULL) {
+			ret = power_supply_get_property(psy,
+				POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN, &wpc_vout);
+			if (!ret) {
+				iusb_ua = input_power_limit * 1000 / (wpc_vout.intval / 1000);
+				if (iusb_ua < pdata->input_current_limit)
+					pdata->input_current_limit = iusb_ua;
 			}
 		}
 	}
@@ -498,10 +564,11 @@ done:
 	if (ret != -ENOTSUPP && pdata->input_current_limit < aicr1_min)
 		pdata->input_current_limit = 0;
 
-	chr_err("force:%d thermal:%d,%d pe4:%d,%d,%d setting:%d %d type:%d usb_unlimited:%d usbif:%d usbsm:%d aicl:%d atm:%d\n",
+	chr_err("force:%d thermal:%d,%d,%d(mW) pe4:%d,%d,%d setting:%d %d type:%d usb_unlimited:%d usbif:%d usbsm:%d aicl:%d atm:%d\n",
 		_uA_to_mA(pdata->force_charging_current),
 		_uA_to_mA(pdata->thermal_input_current_limit),
 		_uA_to_mA(pdata->thermal_charging_current_limit),
+		pdata->thermal_input_power_limit,
 		_uA_to_mA(info->pe4.pe4_input_current_limit),
 		_uA_to_mA(info->pe4.pe4_input_current_limit_setting),
 		_uA_to_mA(info->pe4.input_current_limit),

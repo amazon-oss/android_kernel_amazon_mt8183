@@ -120,6 +120,9 @@ static const char * const mtk_chg_type_name[] = {
 	"Apple 1.0A Charger",
 	"Apple 0.5A Charger",
 	"Wireless Charger",
+	"Wireless Charger 10W",
+	"Wireless Charger 15W",
+	"Wireless Charger default",
 };
 
 static void dump_charger_name(enum charger_type type)
@@ -133,6 +136,10 @@ static void dump_charger_name(enum charger_type type)
 	case APPLE_2_1A_CHARGER:
 	case APPLE_1_0A_CHARGER:
 	case APPLE_0_5A_CHARGER:
+	case WIRELESS_CHARGER_5W:
+	case WIRELESS_CHARGER_10W:
+	case WIRELESS_CHARGER_15W:
+	case WIRELESS_CHARGER_DEFAULT:
 		pr_info("%s: charger type: %d, %s\n", __func__, type,
 			mtk_chg_type_name[type]);
 		break;
@@ -360,7 +367,11 @@ static int mt_ac_get_property(struct power_supply *psy,
 			val->intval = 1;
 		/* Reset to 0 if charger type is USB */
 		if ((mtk_chg->chg_type == STANDARD_HOST) ||
-			(mtk_chg->chg_type == CHARGING_HOST))
+			(mtk_chg->chg_type == CHARGING_HOST) ||
+			(mtk_chg->chg_type == WIRELESS_CHARGER_DEFAULT) ||
+			(mtk_chg->chg_type == WIRELESS_CHARGER_5W) ||
+			(mtk_chg->chg_type == WIRELESS_CHARGER_10W) ||
+			(mtk_chg->chg_type == WIRELESS_CHARGER_15W))
 			val->intval = 0;
 		break;
 	default:
@@ -450,6 +461,7 @@ static int pd_tcp_notifier_call(struct notifier_block *pnb,
 	struct power_supply *usb_psy = power_supply_get_by_name("usb");
 	struct mt_charger *mtk_chg_ac;
 	struct mt_charger *mtk_chg_usb;
+	bool wpc_online = false;
 
 	if (IS_ERR_OR_NULL(usb_psy)) {
 		chr_err("%s, fail to get usb_psy\n", __func__);
@@ -483,6 +495,13 @@ static int pd_tcp_notifier_call(struct notifier_block *pnb,
 		    (noti->typec_state.new_state == TYPEC_ATTACHED_SNK ||
 		    noti->typec_state.new_state == TYPEC_ATTACHED_CUSTOM_SRC ||
 		    noti->typec_state.new_state == TYPEC_ATTACHED_NORP_SRC)) {
+
+			wireless_charger_dev_get_online(get_charger_by_name("wireless_chg"), &wpc_online);
+			if (wpc_online && noti->typec_state.new_state == TYPEC_ATTACHED_NORP_SRC) {
+				pr_info("WPC online, ignore NORP.SRC\n");
+				return NOTIFY_DONE;
+			}
+
 			pr_info("%s USB Plug in, pol = %d\n", __func__,
 					noti->typec_state.polarity);
 			plug_in_out_handler(cti, true, false);

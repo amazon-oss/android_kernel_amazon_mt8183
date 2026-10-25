@@ -110,6 +110,13 @@ bool is_power_path_supported(void)
 	return false;
 }
 
+bool is_mtk_charger_init_done(void)
+{
+	if (pinfo == NULL || pinfo->init_done != true)
+		return false;
+	return true;
+}
+
 bool is_disable_charger(void)
 {
 	if (pinfo == NULL)
@@ -901,6 +908,13 @@ int charger_enable_vbus_ovp(struct charger_manager *pinfo, bool enable)
 bool is_typec_adapter(struct charger_manager *info)
 {
 	int rp;
+	bool wpc_online = false;
+
+	wireless_charger_dev_get_online(get_charger_by_name("wireless_chg"),
+		&wpc_online);
+
+	if (wpc_online)
+		return false;
 
 	rp = adapter_dev_get_property(info->pd_adapter, TYPEC_RP_LEVEL);
 
@@ -1616,9 +1630,15 @@ static int mtk_chgstat_notify(struct charger_manager *info)
 static bool mtk_chg_check_vbus(struct charger_manager *info)
 {
 	int vchr = 0;
+	bool wpc_online = false;
+	struct charger_device *chg_dev = NULL;
+
+	chg_dev = get_charger_by_name("wireless_chg");
+	if (chg_dev)
+		wireless_charger_dev_get_online(chg_dev, &wpc_online);
 
 	vchr = battery_get_vbus() * 1000; /* uV */
-	if (vchr > info->data.max_charger_voltage) {
+	if (vchr > info->data.max_charger_voltage && !wpc_online) {
 		chr_err("%s: vbus(%d mV) > %d mV\n", __func__, vchr / 1000,
 			info->data.max_charger_voltage / 1000);
 		return false;
@@ -1631,11 +1651,17 @@ static void mtk_battery_notify_VCharger_check(struct charger_manager *info)
 {
 #if defined(BATTERY_NOTIFY_CASE_0001_VCHARGER)
 	int vchr = 0;
+	bool wpc_online = false;
+	struct charger_device *chg_dev = NULL;
+
+	chg_dev = get_charger_by_name("wireless_chg");
+	if (chg_dev)
+		wireless_charger_dev_get_online(chg_dev, &wpc_online);
 
 	vchr = battery_get_vbus() * 1000; /* uV */
 	if (vchr < info->data.max_charger_voltage)
 		info->notify_code &= ~CHG_VBUS_OV_STATUS;
-	else {
+	else if (!wpc_online) {
 		info->notify_code |= CHG_VBUS_OV_STATUS;
 		chr_err("[BATTERY] charger_vol(%d mV) > %d mV\n",
 			vchr / 1000, info->data.max_charger_voltage / 1000);
@@ -2247,6 +2273,9 @@ static int charger_routine_thread(void *arg)
 		} else
 			chr_debug("disable charging\n");
 
+		wireless_charger_dev_do_algorithm(
+			get_charger_by_name("wireless_chg"), info);
+
 		spin_lock_irqsave(&info->slock, flags);
 		__pm_relax(info->charger_wakelock);
 		spin_unlock_irqrestore(&info->slock, flags);
@@ -2542,6 +2571,55 @@ static int mtk_charger_parse_dt(struct charger_manager *info,
 			TA_AC_CHARGING_CURRENT);
 		info->data.ta_ac_charger_current =
 					TA_AC_CHARGING_CURRENT;
+	}
+
+	/* WPC */
+	if (of_property_read_u32(np, "wpc_5w_charger_input_current", &val) >= 0)
+		info->data.wpc_5w_charger_input_current = val;
+	else {
+		chr_err("use default WPC_5W_CHARGER_INPUT_CURRENT:%d\n",
+				WPC_5W_CHARGER_INPUT_CURRENT);
+		info->data.wpc_5w_charger_input_current = WPC_5W_CHARGER_INPUT_CURRENT;
+	}
+
+	if (of_property_read_u32(np, "wpc_5w_charger_current", &val) >= 0)
+		info->data.wpc_5w_charger_current = val;
+	else {
+		chr_err("use default WPC_5W_CHARGER_CURRENT:%d\n",
+				WPC_5W_CHARGER_CURRENT);
+		info->data.wpc_5w_charger_current = WPC_5W_CHARGER_CURRENT;
+	}
+
+	if (of_property_read_u32(np, "wpc_10w_charger_input_current", &val) >= 0)
+		info->data.wpc_10w_charger_input_current = val;
+	else {
+		chr_err("use default WPC_10W_CHARGER_INPUT_CURRENT:%d\n",
+				WPC_10W_CHARGER_INPUT_CURRENT);
+		info->data.wpc_10w_charger_input_current = WPC_10W_CHARGER_INPUT_CURRENT;
+	}
+
+	if (of_property_read_u32(np, "wpc_10w_charger_current", &val) >= 0)
+		info->data.wpc_10w_charger_current = val;
+	else {
+		chr_err("use default WPC_10W_CHARGER_CURRENT:%d\n",
+				WPC_10W_CHARGER_CURRENT);
+		info->data.wpc_10w_charger_current = WPC_10W_CHARGER_CURRENT;
+	}
+
+	if (of_property_read_u32(np, "wpc_15w_charger_input_current", &val) >= 0)
+		info->data.wpc_15w_charger_input_current = val;
+	else {
+		chr_err("use default WPC_15W_CHARGER_INPUT_CURRENT:%d\n",
+				WPC_15W_CHARGER_INPUT_CURRENT);
+		info->data.wpc_15w_charger_input_current = WPC_15W_CHARGER_INPUT_CURRENT;
+	}
+
+	if (of_property_read_u32(np, "wpc_15w_charger_current", &val) >= 0)
+		info->data.wpc_15w_charger_current = val;
+	else {
+		chr_err("use default WPC_15W_CHARGER_CURRENT:%d\n",
+				WPC_15W_CHARGER_CURRENT);
+		info->data.wpc_15w_charger_current = WPC_15W_CHARGER_CURRENT;
 	}
 
 	if (of_property_read_u32(np, "usb_unlimited_current", &val) >= 0)
@@ -4406,9 +4484,13 @@ static int mtk_charger_probe(struct platform_device *pdev)
 
 	info->chg1_data.thermal_charging_current_limit = -1;
 	info->chg1_data.thermal_input_current_limit = -1;
+	info->chg1_data.thermal_input_power_limit = -1;
 	info->chg1_data.input_current_limit_by_aicl = -1;
+	info->chg1_data.wireless_input_current_limit = -1;
 	info->chg2_data.thermal_charging_current_limit = -1;
 	info->chg2_data.thermal_input_current_limit = -1;
+	info->chg2_data.thermal_input_power_limit = -1;
+	info->chg2_data.wireless_input_current_limit = -1;
 	info->dvchg1_data.thermal_input_current_limit = -1;
 	info->dvchg2_data.thermal_input_current_limit = -1;
 

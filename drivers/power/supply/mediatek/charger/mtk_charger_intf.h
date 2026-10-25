@@ -191,6 +191,12 @@ struct charger_custom_data {
 	int usb_unlimited_current;
 	int ta_ac_charger_current;
 	int pd_charger_current;
+	int wpc_5w_charger_current;
+	int wpc_5w_charger_input_current;
+	int wpc_10w_charger_current;
+	int wpc_10w_charger_input_current;
+	int wpc_15w_charger_current;
+	int wpc_15w_charger_input_current;
 
 	/* dynamic mivr */
 	int min_charger_voltage_1;
@@ -295,6 +301,7 @@ struct charger_custom_data {
 struct charger_data {
 	int force_charging_current;
 	int thermal_input_current_limit;
+	int thermal_input_power_limit;
 	int thermal_charging_current_limit;
 	int input_current_limit;
 	int charging_current_limit;
@@ -302,6 +309,8 @@ struct charger_data {
 	int input_current_limit_by_aicl;
 	int junction_temp_min;
 	int junction_temp_max;
+	/* for throttle wireless charging power */
+	int wireless_input_current_limit;
 };
 
 struct charger_manager {

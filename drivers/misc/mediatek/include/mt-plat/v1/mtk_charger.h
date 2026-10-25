@@ -111,6 +111,7 @@ extern int charger_manager_enable_chg_type_det(
 	bool en);
 extern int mtk_chr_is_charger_exist(unsigned char *exist);
 extern bool is_power_path_supported(void);
+extern bool is_mtk_charger_init_done(void);
 extern int charger_get_vbus(void);
 extern bool mt_charger_plugin(void);
 extern int mt_check_cable_in(void);
