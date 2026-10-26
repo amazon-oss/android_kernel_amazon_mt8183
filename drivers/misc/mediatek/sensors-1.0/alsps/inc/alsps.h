@@ -136,6 +136,7 @@ struct alsps_context {
 	atomic_t wake;      /*user-space request to wake-up, used with stop*/
 
 	atomic_t early_suspend;
+	atomic_t alsps_pause;
 
 	struct alsps_data drv_data;
 	struct als_control_path als_ctl;
@@ -152,7 +153,9 @@ struct alsps_context {
 	bool is_als_first_data_after_enable;
 	bool is_ps_first_data_after_enable;
 	bool is_als_polling_run;
+	bool is_als_need_restore_polling;
 	bool is_ps_polling_run;
+	bool is_ps_need_restore_polling;
 	/* v2.judging whether sensor is in batch mode */
 	bool is_als_batch_enable;
 	bool is_ps_batch_enable;
@@ -170,6 +173,7 @@ struct alsps_context {
 	int ps_enable;
 	int64_t ps_delay_ns;
 	int64_t ps_latency_ns;
+	struct wakeup_source *ps_wake_lock;
 };
 
 /* AAL Functions */
@@ -179,6 +183,8 @@ extern int alsps_aal_get_data(void);
 
 /* for auto detect */
 extern int alsps_driver_add(struct alsps_init_info *obj);
+extern int alsps_driver_pause_polling(int en);
+extern int alsps_driver_query_polling_state(int sensorType);
 extern int ps_report_interrupt_data(int value);
 extern int ps_flush_report(void);
 extern int als_data_report(int value, int status);

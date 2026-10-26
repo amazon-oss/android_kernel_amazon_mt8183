@@ -15,6 +15,11 @@ int last_als_report_data = -1;
 #define AAL_DELAY 200000000
 
 static struct alsps_init_info *alsps_init_list[MAX_CHOOSE_ALSPS_NUM] = {0};
+atomic_t prox_state;
+enum ProxState {
+	PROX_STATE_NEAR,
+	PROX_STATE_FAR,
+};
 
 int als_data_report_t(int value, int status, int64_t time_stamp)
 {
@@ -121,9 +126,11 @@ int ps_data_report_t(int value, int status, int64_t time_stamp)
 	memset(&event, 0, sizeof(struct sensor_event));
 
 	pr_notice("[ALS/PS]%s! %d, %d\n", __func__, value, status);
+	__pm_wakeup_event(alsps_context_obj->ps_wake_lock, msecs_to_jiffies(100));
 	event.flush_action = DATA_ACTION;
 	event.time_stamp = time_stamp;
 	event.word[0] = value + 1;
+	atomic_set(&prox_state, value);
 	event.status = status;
 	err = sensor_input_event(alsps_context_obj->ps_mdev.minor, &event);
 	return err;
@@ -287,11 +294,13 @@ static struct alsps_context *alsps_context_alloc_object(void)
 		pr_err("Alloc alsps object error!\n");
 		return NULL;
 	}
+	atomic_set(&prox_state, PROX_STATE_FAR);
 	atomic_set(&obj->delay_als,
 		   200); /*5Hz, set work queue delay time 200ms */
 	atomic_set(&obj->delay_ps,
 		   200); /* 5Hz,  set work queue delay time 200ms */
 	atomic_set(&obj->wake, 0);
+	atomic_set(&obj->alsps_pause, 0);
 	INIT_WORK(&obj->report_als, als_work_func);
 	INIT_WORK(&obj->report_ps, ps_work_func);
 	timer_setup(&obj->timer_als, als_poll, 0);
@@ -328,18 +337,24 @@ static int als_enable_and_batch(void)
 	struct alsps_context *cxt = alsps_context_obj;
 	int err;
 
+	if (atomic_read(&cxt->alsps_pause)) {
+		cxt->is_als_need_restore_polling = !!cxt->als_enable;
+		pr_err("already in pause, just save enable state: %d\n",
+			cxt->is_als_need_restore_polling);
+		return -1;
+	}
 	/* als_power on -> power off */
 	if (cxt->als_power == 1 && cxt->als_enable == 0) {
 		pr_debug("ALSPS disable\n");
 		/* stop polling firstly, if needed */
 		if (cxt->als_ctl.is_report_input_direct == false &&
 		    cxt->is_als_polling_run == true) {
+			cxt->is_als_polling_run = false;
 			smp_mb(); /* for memory barrier */
 			del_timer_sync(&cxt->timer_als);
 			smp_mb(); /* for memory barrier */
 			cancel_work_sync(&cxt->report_als);
 			cxt->drv_data.als_data.values[0] = ALSPS_INVALID_VALUE;
-			cxt->is_als_polling_run = false;
 			pr_debug("als stop polling done\n");
 		}
 		/* turn off the als_power */
@@ -393,12 +408,12 @@ static int als_enable_and_batch(void)
 			atomic_set(&cxt->delay_als, mdelay);
 			/* the first sensor start polling timer */
 			if (cxt->is_als_polling_run == false) {
+				cxt->is_als_polling_run = true;
+				cxt->is_als_first_data_after_enable = true;
 				mod_timer(&cxt->timer_als,
 					  jiffies +
 						  atomic_read(&cxt->delay_als) /
 							  (1000 / HZ));
-				cxt->is_als_polling_run = true;
-				cxt->is_als_first_data_after_enable = true;
 			}
 			pr_debug("als set polling delay %d ms\n",
 				  atomic_read(&cxt->delay_als));
@@ -510,8 +525,8 @@ static ssize_t alsbatch_store(struct device *dev,
 	int64_t latency_ns = 0;
 
 	pr_debug("%s %s\n", __func__, buf);
-	err = sscanf(buf, "%d,%d,%lld,%lld", &handle, &flag, &cxt->als_delay_ns,
-		     &cxt->als_latency_ns);
+	err = sscanf(buf, "%d,%d,%lld,%lld", &handle, &flag,
+			&delay_ns, &latency_ns);
 	if (err != 4) {
 		pr_err("%s param error: err = %d\n", __func__, err);
 		return -1;
@@ -519,6 +534,8 @@ static ssize_t alsbatch_store(struct device *dev,
 
 	mutex_lock(&alsps_context_obj->alsps_op_mutex);
 	if (handle == ID_LIGHT) {
+		cxt->als_delay_ns = delay_ns;
+		cxt->als_latency_ns = latency_ns;
 #if defined(CONFIG_NANOHUB) && defined(CONFIG_MTK_ALSPSHUB)
 		if (cxt->als_ctl.is_support_batch)
 			err = cxt->als_ctl.batch(0, cxt->als_delay_ns,
@@ -630,6 +647,13 @@ static int ps_enable_and_batch(void)
 	struct alsps_context *cxt = alsps_context_obj;
 	int err;
 
+	if (atomic_read(&cxt->alsps_pause)) {
+		cxt->is_ps_need_restore_polling = !!cxt->ps_enable;
+		pr_err("already in pause, just save enable state: %d\n",
+			cxt->is_ps_need_restore_polling);
+		return -1;
+	}
+
 	/* ps_power on -> power off */
 	if (cxt->ps_power == 1 && cxt->ps_enable == 0) {
 		pr_debug("PS disable\n");
@@ -732,6 +756,7 @@ static ssize_t psactive_store(struct device *dev,
 #else
 	err = ps_enable_and_batch();
 #endif
+	atomic_set(&prox_state, PROX_STATE_FAR);
 err_out:
 	mutex_unlock(&alsps_context_obj->alsps_op_mutex);
 	pr_debug("%s done\n", __func__);
@@ -777,6 +802,8 @@ static ssize_t psbatch_store(struct device *dev, struct device_attribute *attr,
 #else
 	err = ps_enable_and_batch();
 #endif
+	pr_debug("prox_state:%d\n", atomic_read(&prox_state));
+	ps_data_report(atomic_read(&prox_state), SENSOR_STATUS_ACCURACY_HIGH);
 	mutex_unlock(&alsps_context_obj->alsps_op_mutex);
 	pr_debug("%s done: %d\n", __func__, cxt->is_ps_batch_enable);
 	if (err)
@@ -1229,6 +1256,80 @@ int alsps_aal_get_data(void)
 }
 /* *************************************************** */
 
+int alsps_driver_pause_polling(int en)
+{
+	struct alsps_context *cxt = alsps_context_obj;
+
+	pr_info("%s: en=%d\n", __func__, en);
+
+	if (en) {
+		atomic_set(&cxt->alsps_pause, 1);
+		if (cxt->is_als_polling_run) {
+			pr_info("%s: freeze als polling thread\n", __func__);
+			cxt->is_als_polling_run = false;
+			cxt->is_als_need_restore_polling = true;
+			smp_mb();/* for memory barrier */
+			del_timer_sync(&cxt->timer_als);
+			smp_mb();/* for memory barrier */
+			cancel_work_sync(&cxt->report_als);
+			cxt->drv_data.als_data.values[0] = ALSPS_INVALID_VALUE;
+		}
+		if (cxt->is_ps_polling_run) {
+			pr_info("%s: freeze ps polling thread\n", __func__);
+			cxt->is_ps_polling_run = false;
+			cxt->is_ps_need_restore_polling = true;
+			smp_mb();/* for memory barrier*/
+			del_timer_sync(&cxt->timer_ps);
+			smp_mb();/* for memory barrier*/
+			cancel_work_sync(&cxt->report_ps);
+			cxt->drv_data.ps_data.values[0] = ALSPS_INVALID_VALUE;
+		}
+	} else {
+		atomic_set(&cxt->alsps_pause, 0);
+		if (cxt->is_als_need_restore_polling) {
+			pr_info("%s: restore als polling thread\n", __func__);
+			cxt->is_als_polling_run = true;
+			cxt->is_als_need_restore_polling = false;
+			mod_timer(&cxt->timer_als, jiffies
+				+ atomic_read(&cxt->delay_als)/(1000/HZ));
+		}
+		if (cxt->is_ps_need_restore_polling) {
+			pr_info("%s: restore ps polling thread\n", __func__);
+			cxt->is_ps_polling_run = true;
+			cxt->is_get_valid_ps_data_after_enable = false;
+			cxt->is_ps_need_restore_polling = false;
+			mod_timer(&cxt->timer_ps, jiffies
+				+ atomic_read(&cxt->delay_ps)/(1000/HZ));
+		}
+	}
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(alsps_driver_pause_polling);
+
+int alsps_driver_query_polling_state(int sensorType)
+{
+	int ret = 0;
+	struct alsps_context *cxt = alsps_context_obj;
+
+	pr_info("%s: sensorType=%d\n", __func__, sensorType);
+
+	if (sensorType == ID_LIGHT) {
+		if (cxt->is_als_need_restore_polling)
+			ret = 1;
+	} else if (sensorType == ID_PROXIMITY) {
+		if (cxt->is_ps_need_restore_polling)
+			ret = 1;
+	} else {
+		ret = 0;
+	}
+
+	pr_info("%s: sensorType=%d, ret=%d\n", __func__, sensorType, ret);
+
+	return ret;
+}
+EXPORT_SYMBOL_GPL(alsps_driver_query_polling_state);
+
 static int alsps_probe(void)
 {
 	int err;
@@ -1246,6 +1347,8 @@ static int alsps_probe(void)
 		pr_err("alsps real driver init fail\n");
 		goto real_driver_init_fail;
 	}
+	alsps_context_obj->ps_wake_lock =
+		wakeup_source_register(NULL, "ps_wake_lock");
 	pr_debug("%s OK !!\n", __func__);
 	return 0;
 
