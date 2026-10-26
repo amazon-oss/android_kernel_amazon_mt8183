@@ -7,6 +7,7 @@
 #define __MTK_CPUFREQ_STRUCT_H__
 
 #include <linux/cpufreq.h>
+#include <linux/cpu_cooling.h>
 #include "mtk_cpufreq_config.h"
 #define NR_FREQ		16
 #define IMAX_EN_RATIO_TBL_NUM 2
@@ -60,6 +61,7 @@ struct mt_cpu_dvfs {
 	unsigned int cpu_id;
 	unsigned int cpu_level;
 	struct cpufreq_policy *mt_policy;
+	struct thermal_cooling_device *cdev;
 	enum mt_cpu_dvfs_buck_id Vproc_buck_id;
 	enum mt_cpu_dvfs_buck_id Vsram_buck_id;
 	enum mt_cpu_dvfs_pll_id Pll_id;

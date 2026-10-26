@@ -1296,8 +1296,23 @@ static int _mt_cpufreq_init(struct cpufreq_policy *policy)
 	return ret;
 }
 
+static void _mt_cpufreq_ready(struct cpufreq_policy *policy)
+{
+	struct mt_cpu_dvfs *p = id_to_cpu_dvfs(_get_cpu_dvfs_id(policy->cpu));
+
+	if (p)
+		p->cdev = of_cpufreq_cooling_register(policy);
+}
+
 static int _mt_cpufreq_exit(struct cpufreq_policy *policy)
 {
+	struct mt_cpu_dvfs *p = id_to_cpu_dvfs(_get_cpu_dvfs_id(policy->cpu));
+
+	if (p) {
+		cpufreq_cooling_unregister(p->cdev);
+		p->cdev = NULL;
+	}
+
 	return 0;
 }
 
@@ -1328,6 +1343,7 @@ static struct cpufreq_driver _mt_cpufreq_driver = {
 	.target = _mt_cpufreq_target,
 	.init = _mt_cpufreq_init,
 	.exit = _mt_cpufreq_exit,
+	.ready = _mt_cpufreq_ready,
 	.get = _mt_cpufreq_get,
 	.name = "mt-cpufreq",
 	.attr = _mt_cpufreq_attr,
