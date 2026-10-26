@@ -1777,7 +1777,6 @@ static int mtk_auxadc_read_raw(struct iio_dev *indio_dev,
 }
 
 static const struct iio_info mtk_auxadc_info = {
-	.driver_module = THIS_MODULE,
 	.read_raw = &mtk_auxadc_read_raw,
 };
 
