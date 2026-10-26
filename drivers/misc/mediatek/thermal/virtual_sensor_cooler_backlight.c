@@ -195,10 +195,11 @@ static int backlight_probe(struct platform_device *pdev)
 	cooler_init_from_dt(pdev, pdata);
 #endif
 
-	pdata->cdev = thermal_cooling_device_register(pdata->type,
+	pdata->cdev = thermal_of_cooling_device_register(pdev->dev.of_node,
+							pdata->type,
 							pdata,
 							&cooling_ops);
-	if (!pdata->cdev) {
+	if (IS_ERR(pdata->cdev)) {
 		pr_err("%s Failed to create backlight cooling device\n",
 			__func__);
 		return -EINVAL;
