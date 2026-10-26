@@ -240,7 +240,7 @@ static int virtual_sensor_thermal_set_mode(struct thermal_zone_device *thermal,
 	pdata->mode = mode;
 	if (mode == THERMAL_DEVICE_DISABLED) {
 		tzone->tz->polling_delay = 0;
-		thermal_zone_device_update(tzone->tz);
+		thermal_zone_device_update(tzone->tz, THERMAL_EVENT_UNSPECIFIED);
 		mutex_unlock(&therm_lock);
 		return 0;
 	}
@@ -456,7 +456,7 @@ static ssize_t polling_store(struct device *dev, struct device_attribute *attr, 
 
 	pdata->polling_delay = polling_delay;
 	thermal->polling_delay = pdata->polling_delay;
-	thermal_zone_device_update(thermal);
+	thermal_zone_device_update(thermal, THERMAL_EVENT_UNSPECIFIED);
 	return count;
 }
 
@@ -491,7 +491,7 @@ static void virtual_sensor_thermal_work(struct work_struct *work)
 	if (!pdata)
 		return;
 	if (pdata->mode == THERMAL_DEVICE_ENABLED)
-		thermal_zone_device_update(tzone->tz);
+		thermal_zone_device_update(tzone->tz, THERMAL_EVENT_UNSPECIFIED);
 	mutex_unlock(&therm_lock);
 }
 
