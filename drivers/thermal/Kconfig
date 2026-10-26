@@ -216,6 +216,15 @@ config THERMAL_EMULATION
 	  because userland can easily disable the thermal policy by simply
 	  flooding this sysfs node with low temperature values.
 
+config AMAZON_THERMAL
+	bool
+	prompt "Amazon thermal driver"
+	depends on THERMAL_OF && THERMAL_WRITABLE_TRIPS
+	help
+	  This option enables Amazon thermal driver. This includes
+	  virtual sensor driver, ambient sensor driver,
+	  cooling device framework and Virtual thermal zones.
+
 config HISI_THERMAL
 	tristate "Hisilicon thermal driver"
 	depends on ARCH_HISI || COMPILE_TEST
