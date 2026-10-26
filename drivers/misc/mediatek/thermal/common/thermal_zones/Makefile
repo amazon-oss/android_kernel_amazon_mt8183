@@ -317,6 +317,10 @@ endif
 
 
 ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6771"))
+
+obj-$(CONFIG_THERMAL) += mtk_ts_cpu_noBank.o
+
+ifneq ($(CONFIG_AMAZON_THERMAL), y)
 #obj-$(CONFIG_THERMAL) += mtk_ts_abb.o
 obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
 
@@ -325,7 +329,6 @@ obj-$(CONFIG_THERMAL) += mtk_ts_btsmdpa.o
 obj-$(CONFIG_THERMAL) += mtk_ts_bts2.o
 obj-$(CONFIG_THERMAL_BTS_AMP) += mtk_ts_bts3.o
 
-obj-$(CONFIG_THERMAL) += mtk_ts_cpu_noBank.o
 obj-$(CONFIG_THERMAL) += mtk_ts_pa.o
 obj-$(CONFIG_THERMAL) += mtk_ts_pa_thput.o
 obj-$(CONFIG_THERMAL) += mtk_ts_pmic.o
@@ -347,5 +350,6 @@ obj-$(CONFIG_THERMAL) += mtk_ts_imgsensor.o
 
 ifneq ($(CONFIG_MTK_BIF_SUPPORT),)
 obj-$(CONFIG_THERMAL) += mtk_ts_bif.o
+endif
 endif
 endif
