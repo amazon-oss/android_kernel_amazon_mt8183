@@ -2728,34 +2728,52 @@ static ssize_t show_gsensor_test(struct device_driver *ddri, char *buf)
 }
 
 /*----------------------------------------------------------------------------*/
-static DRIVER_ATTR(chipinfo, S_IWUSR | S_IRUGO, show_chipinfo_value, NULL);
-static DRIVER_ATTR(cpsdata, S_IWUSR | S_IRUGO, show_cpsdata_value, NULL);
-static DRIVER_ATTR(cpsopmode, S_IWUSR | S_IRUGO, show_cpsopmode_value,
+static struct driver_attribute driver_attr_chipinfo =
+	__ATTR(chipinfo, S_IWUSR | S_IRUGO, show_chipinfo_value, NULL);
+static struct driver_attribute driver_attr_cpsdata =
+	__ATTR(cpsdata, S_IWUSR | S_IRUGO, show_cpsdata_value, NULL);
+static struct driver_attribute driver_attr_cpsopmode =
+	__ATTR(cpsopmode, S_IWUSR | S_IRUGO, show_cpsopmode_value,
 		   store_cpsopmode_value);
-static DRIVER_ATTR(cpsrange, S_IWUSR | S_IRUGO, show_cpsrange_value,
+static struct driver_attribute driver_attr_cpsrange =
+	__ATTR(cpsrange, S_IWUSR | S_IRUGO, show_cpsrange_value,
 		   store_cpsrange_value);
-static DRIVER_ATTR(cpsbandwidth, S_IWUSR | S_IRUGO, show_cpsbandwidth_value,
+static struct driver_attribute driver_attr_cpsbandwidth =
+	__ATTR(cpsbandwidth, S_IWUSR | S_IRUGO, show_cpsbandwidth_value,
 		   store_cpsbandwidth_value);
-static DRIVER_ATTR(sensordata, S_IWUSR | S_IRUGO, show_sensordata_value, NULL);
-static DRIVER_ATTR(cali, S_IWUSR | S_IRUGO, show_cali_value, store_cali_value);
-static DRIVER_ATTR(firlen, S_IWUSR | S_IRUGO, show_firlen_value,
+static struct driver_attribute driver_attr_sensordata =
+	__ATTR(sensordata, S_IWUSR | S_IRUGO, show_sensordata_value, NULL);
+static struct driver_attribute driver_attr_cali =
+	__ATTR(cali, S_IWUSR | S_IRUGO, show_cali_value, store_cali_value);
+static struct driver_attribute driver_attr_firlen =
+	__ATTR(firlen, S_IWUSR | S_IRUGO, show_firlen_value,
 		   store_firlen_value);
-static DRIVER_ATTR(trace, S_IWUSR | S_IRUGO, show_trace_value,
+static struct driver_attribute driver_attr_trace =
+	__ATTR(trace, S_IWUSR | S_IRUGO, show_trace_value,
 		   store_trace_value);
-static DRIVER_ATTR(status, S_IRUGO, show_status_value, NULL);
-static DRIVER_ATTR(powerstatus, S_IRUGO, show_power_status_value, NULL);
-static DRIVER_ATTR(fifo_mode, S_IWUSR | S_IRUGO, show_fifo_mode_value,
+static struct driver_attribute driver_attr_status =
+	__ATTR(status, S_IRUGO, show_status_value, NULL);
+static struct driver_attribute driver_attr_powerstatus =
+	__ATTR(powerstatus, S_IRUGO, show_power_status_value, NULL);
+static struct driver_attribute driver_attr_fifo_mode =
+	__ATTR(fifo_mode, S_IWUSR | S_IRUGO, show_fifo_mode_value,
 		   store_fifo_mode_value);
-static DRIVER_ATTR(fifo_framecount, S_IWUSR |
+static struct driver_attribute driver_attr_fifo_framecount =
+	__ATTR(fifo_framecount, S_IWUSR |
 		   S_IRUGO, show_fifo_framecount_value,
 		   store_fifo_framecount_value);
-static DRIVER_ATTR(fifo_data_frame, S_IRUGO, show_fifo_data_out_frame_value,
+static struct driver_attribute driver_attr_fifo_data_frame =
+	__ATTR(fifo_data_frame, S_IRUGO, show_fifo_data_out_frame_value,
 		   NULL);
-static DRIVER_ATTR(dump_registers, S_IRUGO, show_registers, NULL);
-static DRIVER_ATTR(softreset, S_IRUGO, show_softreset, NULL);
-static DRIVER_ATTR(selftest, S_IRUGO, show_selftest, NULL);
+static struct driver_attribute driver_attr_dump_registers =
+	__ATTR(dump_registers, S_IRUGO, show_registers, NULL);
+static struct driver_attribute driver_attr_softreset =
+	__ATTR(softreset, S_IRUGO, show_softreset, NULL);
+static struct driver_attribute driver_attr_selftest =
+	__ATTR(selftest, S_IRUGO, show_selftest, NULL);
 
-static DRIVER_ATTR(gsensortest, S_IWUSR | S_IRUGO, show_gsensor_test, NULL);
+static struct driver_attribute driver_attr_gsensortest =
+	__ATTR(gsensortest, S_IWUSR | S_IRUGO, show_gsensor_test, NULL);
 /*----------------------------------------------------------------------------*/
 static struct driver_attribute *bma2x2_attr_list[] = {
 	/*chip information*/
