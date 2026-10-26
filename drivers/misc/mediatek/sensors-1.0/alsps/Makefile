@@ -9,3 +9,4 @@ obj-$(CONFIG_MTK_CM36558) += cm36558/
 obj-$(CONFIG_MTK_LTR303) += ltr303/
 obj-$(CONFIG_MTK_LTR559)	+=  ltr559/
 obj-$(CONFIG_MTK_STK3X1X_NEW)   +=  stk3x1x/
+obj-$(CONFIG_MTK_STK3X1X_DUAL)  +=  stk3x1x_dual/
