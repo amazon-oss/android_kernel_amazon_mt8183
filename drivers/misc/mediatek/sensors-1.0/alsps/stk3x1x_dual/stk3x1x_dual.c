@@ -34,7 +34,6 @@
 #include <linux/atomic.h>
 #include <linux/version.h>
 #include <linux/fs.h>
-#include <linux/wakelock.h>
 #include <linux/io.h>
 #include <linux/module.h>
 #include <linux/string.h>
@@ -266,7 +265,6 @@ static int32_t stk3x1x_get_ir_value(struct stk3x1x_priv *obj);
 static int get_cali_compensation(struct device_node *node, char *name);
 static int stk3x1x_init_client(struct i2c_client *client);
 static int als_get_lux(int *value);
-struct wake_lock mps_lock;
 
 static DEFINE_MUTEX(run_cali_mutex);
 /*----------------------------------------------------------------------------*/
@@ -1674,31 +1672,48 @@ static ssize_t store_als_cali_value(struct device_driver *ddri,
 	return size;
 }
 /*----------------------------------------------------------------------------*/
-static DRIVER_ATTR(als_1, S_IWUSR | S_IRUGO, show_als_1st, NULL);
-static DRIVER_ATTR(als_2, S_IWUSR | S_IRUGO, show_als_2nd, NULL);
-static DRIVER_ATTR(ir_1, S_IWUSR | S_IRUGO, show_ir_1st, NULL);
-static DRIVER_ATTR(ir_2, S_IWUSR | S_IRUGO, show_ir_2nd, NULL);
-static DRIVER_ATTR(config, S_IWUSR | S_IRUGO, stk3x1x_show_config, NULL);
-static DRIVER_ATTR(trace, S_IWUSR | S_IRUGO, stk3x1x_show_trace,
+static struct driver_attribute driver_attr_als_1 =
+	__ATTR(als_1, S_IWUSR | S_IRUGO, show_als_1st, NULL);
+static struct driver_attribute driver_attr_als_2 =
+	__ATTR(als_2, S_IWUSR | S_IRUGO, show_als_2nd, NULL);
+static struct driver_attribute driver_attr_ir_1 =
+	__ATTR(ir_1, S_IWUSR | S_IRUGO, show_ir_1st, NULL);
+static struct driver_attribute driver_attr_ir_2 =
+	__ATTR(ir_2, S_IWUSR | S_IRUGO, show_ir_2nd, NULL);
+static struct driver_attribute driver_attr_config =
+	__ATTR(config, S_IWUSR | S_IRUGO, stk3x1x_show_config, NULL);
+static struct driver_attribute driver_attr_trace =
+	__ATTR(trace, S_IWUSR | S_IRUGO, stk3x1x_show_trace,
 		stk3x1x_store_trace);
-static DRIVER_ATTR(calival, S_IWUSR | S_IRUGO, show_als_cali_value,
+static struct driver_attribute driver_attr_calival =
+	__ATTR(calival, S_IWUSR | S_IRUGO, show_als_cali_value,
 		store_als_cali_value);
-static DRIVER_ATTR(status_1, S_IWUSR | S_IRUGO, show_status_1st, NULL);
-static DRIVER_ATTR(status_2, S_IWUSR | S_IRUGO, show_status_2nd, NULL);
-static DRIVER_ATTR(allreg_1, S_IWUSR | S_IRUGO,
+static struct driver_attribute driver_attr_status_1 =
+	__ATTR(status_1, S_IWUSR | S_IRUGO, show_status_1st, NULL);
+static struct driver_attribute driver_attr_status_2 =
+	__ATTR(status_2, S_IWUSR | S_IRUGO, show_status_2nd, NULL);
+static struct driver_attribute driver_attr_allreg_1 =
+	__ATTR(allreg_1, S_IWUSR | S_IRUGO,
 		show_allreg_1st, NULL);
-static DRIVER_ATTR(allreg_2, S_IWUSR | S_IRUGO,
+static struct driver_attribute driver_attr_allreg_2 =
+	__ATTR(allreg_2, S_IWUSR | S_IRUGO,
 		show_allreg_2nd, NULL);
 /*----------------------------------------------------------------------------*/
-static DRIVER_ATTR(enable_1, S_IWUSR | S_IRUGO,
+static struct driver_attribute driver_attr_enable_1 =
+	__ATTR(enable_1, S_IWUSR | S_IRUGO,
 		show_als_enable_1st, store_als_enable_1st);
-static DRIVER_ATTR(enable_2, S_IWUSR | S_IRUGO,
+static struct driver_attribute driver_attr_enable_2 =
+	__ATTR(enable_2, S_IWUSR | S_IRUGO,
 		show_als_enable_2nd, store_als_enable_2nd);
-static DRIVER_ATTR(alstest_1, S_IWUSR | S_IRUGO, show_als_test_1st, NULL);
-static DRIVER_ATTR(alstest_2, S_IWUSR | S_IRUGO, show_als_test_2nd, NULL);
-static DRIVER_ATTR(alscali_1, S_IWUSR | S_IRUGO,
+static struct driver_attribute driver_attr_alstest_1 =
+	__ATTR(alstest_1, S_IWUSR | S_IRUGO, show_als_test_1st, NULL);
+static struct driver_attribute driver_attr_alstest_2 =
+	__ATTR(alstest_2, S_IWUSR | S_IRUGO, show_als_test_2nd, NULL);
+static struct driver_attribute driver_attr_alscali_1 =
+	__ATTR(alscali_1, S_IWUSR | S_IRUGO,
 		stk3x1x_show_als_cali_1st, NULL);
-static DRIVER_ATTR(alscali_2, S_IWUSR | S_IRUGO,
+static struct driver_attribute driver_attr_alscali_2 =
+	__ATTR(alscali_2, S_IWUSR | S_IRUGO,
 		stk3x1x_show_als_cali_2nd, NULL);
 /*----------------------------------------------------------------------------*/
 static struct driver_attribute *stk3x1x_attr_list_common[] = {
