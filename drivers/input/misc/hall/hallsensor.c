@@ -24,7 +24,7 @@
 #include <linux/fs.h>
 #include <linux/seq_file.h>
 #include <linux/input/hallsensor.h>
-#include <linux/wakelock.h>
+#include <linux/pm_wakeup.h>
 #ifdef CONFIG_OF
 #include <linux/of_gpio.h>
 #include <linux/of_irq.h>
@@ -54,7 +54,7 @@ struct hall_priv {
 	struct input_dev *input;
 	struct hall_sensor_data *sensor_data;
 	int hall_sensor_num;
-	struct wake_lock hall_wake_lock;
+	struct wakeup_source *hall_wake_lock;
 };
 
 #ifdef CONFIG_PROC_FS
@@ -146,7 +146,8 @@ static irqreturn_t hall_sensor_isr(int irq, void *data)
 					 IRQF_TRIGGER_FALLING : IRQF_TRIGGER_RISING);
 
 			// Avoid unnecessary suspend
-			wake_lock_timeout(&priv->hall_wake_lock, TIMEOUT_VALUE);
+			__pm_wakeup_event(priv->hall_wake_lock,
+					  jiffies_to_msecs(TIMEOUT_VALUE));
 			queue_work(priv->workqueue, &priv->work);
 			break;
 		}
@@ -300,7 +301,7 @@ static int hall_probe(struct platform_device *pdev)
 
 	device_init_wakeup(&pdev->dev, 1);
 
-	wake_lock_init(&priv->hall_wake_lock, WAKE_LOCK_SUSPEND, "hall sensor wakelock");
+	priv->hall_wake_lock = wakeup_source_register(NULL, "hall sensor wakelock");
 
 	error = configure_irqs(priv);
 	if (error) {
@@ -343,7 +344,7 @@ static int hall_remove(struct platform_device *pdev)
 	destroy_workqueue(priv->workqueue);
 	input_unregister_device(priv->input);
 
-	wake_lock_destroy(&priv->hall_wake_lock);
+	wakeup_source_unregister(priv->hall_wake_lock);
 #ifdef CONFIG_OF
 	kfree(sensor_data);
 #endif
