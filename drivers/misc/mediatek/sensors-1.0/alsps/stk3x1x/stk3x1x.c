@@ -893,7 +893,7 @@ int stk3x1x_write_sw_reset(struct i2c_client *client)
 		return -EFAULT;
 	}
 
-	msleep(20);
+	usleep_range(13000, 15000);
 	return 0;
 }
 
@@ -1683,6 +1683,8 @@ int stk3x1x_setup_eint(struct i2c_client *client)
 			APS_ERR("IRQ LINE NOT AVAILABLE!!\n");
 			return -EINVAL;
 		}
+
+		enable_irq(stk3x1x_obj->irq);
 	} else {
 		APS_ERR("null irq node!!\n");
 		return -EINVAL;
@@ -2990,21 +2992,30 @@ static int stk3x1x_suspend(struct device *dev)
 		return -EINVAL;
 	}
 
+	alsps_driver_pause_polling(1);
+
 	atomic_set(&obj->als_suspend, 1);
 	err = stk3x1x_enable_als(obj->client, 0);
 	if (err) {
 		APS_ERR("disable als fail: %d\n", err);
-		return err;
+		goto exit_err;
 	}
 
 	atomic_set(&obj->ps_suspend, 1);
 	err = stk3x1x_enable_ps(obj->client, 0, 1);
 	if (err) {
 		APS_ERR("disable ps fail: %d\n", err);
-		return err;
+		goto exit_err;
 	}
 
 	return 0;
+exit_err:
+	atomic_set(&obj->als_suspend, 0);
+
+	alsps_driver_pause_polling(0);
+
+	return err;
+
 }
 
 static int stk3x1x_resume(struct device *dev)
@@ -3025,20 +3036,25 @@ static int stk3x1x_resume(struct device *dev)
 		return err;
 	}
 
+	if (alsps_driver_query_polling_state(ID_LIGHT) == 1) {
 	err = stk3x1x_enable_als(obj->client, 1);
 	if (err) {
 		APS_ERR("enable als fail: %d\n", err);
 		return err;
 	}
-
+	}
 	atomic_set(&obj->als_suspend, 0);
+
+	if (alsps_driver_query_polling_state(ID_PROXIMITY) == 1) {
 	err = stk3x1x_enable_ps(obj->client, 1, 1);
 	if (err) {
 		APS_ERR("enable ps fail: %d\n", err);
 		return err;
 	}
-
+	}
 	atomic_set(&obj->ps_suspend, 0);
+
+	alsps_driver_pause_polling(0);
 
 	return 0;
 }
@@ -3047,7 +3063,7 @@ static int stk3x1x_resume(struct device *dev)
 static int stk3x1x_i2c_detect(struct i2c_client *client,
 		struct i2c_board_info *info)
 {
-	strcpy(info->type, stk3x1x_DEV_NAME);
+	strncpy(info->type, stk3x1x_DEV_NAME, sizeof(info->type));
 	return 0;
 }
 
@@ -3315,6 +3331,10 @@ static int stk3x1x_i2c_probe(struct i2c_client *client,
 	atomic_set(&obj->ps_low_thd_val, obj->hw->ps_threshold_low);
 	atomic_set(&obj->recv_reg, 0);
 
+	obj->hw->polling_mode_ps = 1;
+	obj->hw->polling_mode_als = 1;
+	APS_LOG("%s: force PS = polling and ALS = polling\n", __func__);
+
 	if (obj->hw->polling_mode_ps == 0)
 		APS_LOG("%s: enable PS interrupt\n", __func__);
 
@@ -3506,7 +3526,7 @@ static int stk3x1x_local_init(void)
 	}
 
 	/* wait for idme for calibration ready open it */
-	als_cal = 65536; //idme_get_alscal_value();
+	als_cal = idme_get_alscal_value();
 
 	if (als_cal > 0 && als_cal <= 65535)
 		stk3x1x_obj->als_transmittance = als_cal;
