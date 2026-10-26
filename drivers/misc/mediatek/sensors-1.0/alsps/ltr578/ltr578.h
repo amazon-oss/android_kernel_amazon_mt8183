@@ -103,4 +103,9 @@
 
 extern struct platform_device *get_alsps_platformdev(void);
 extern unsigned int idme_get_alscal_value(void);
+#define ALSPS_GET_PS_MODE _IOR(ALSPS, 0x02, int)
+#define ALSPS_GET_PS_DATA _IOR(ALSPS, 0x03, int)
+#define ALSPS_GET_ALS_MODE _IOR(ALSPS, 0x06, int)
+#define ALSPS_GET_ALS_DATA _IOR(ALSPS, 0x07, int)
+
 #endif

@@ -1115,19 +1115,31 @@ static ssize_t ltr578_show_als_cali(struct device_driver *ddri, char *buf)
 		result ? "PASSED" : "FAIL", res, als_transmittance);
 }
 /*--------------------------------------------------------------------------*/
-static DRIVER_ATTR(alstest, S_IWUSR | S_IRUGO, ltr578_show_als,		NULL);
-static DRIVER_ATTR(ps,      S_IWUSR | S_IRUGO, ltr578_show_ps,		NULL);
-static DRIVER_ATTR(config,  S_IWUSR | S_IRUGO, ltr578_show_config,	ltr578_store_config);
-static DRIVER_ATTR(alslv,   S_IWUSR | S_IRUGO, ltr578_show_alslv,	ltr578_store_alslv);
-static DRIVER_ATTR(alsval,  S_IWUSR | S_IRUGO, ltr578_show_alsval,	ltr578_store_alsval);
-static DRIVER_ATTR(trace,   S_IWUSR | S_IRUGO, ltr578_show_trace,	ltr578_store_trace);
-static DRIVER_ATTR(status,  S_IWUSR | S_IRUGO, ltr578_show_status,	NULL);
-static DRIVER_ATTR(send,    S_IWUSR | S_IRUGO, ltr578_show_send,	ltr578_store_send);
-static DRIVER_ATTR(recv,    S_IWUSR | S_IRUGO, ltr578_show_recv,	ltr578_store_recv);
-static DRIVER_ATTR(reg,     S_IWUSR | S_IRUGO, ltr578_show_reg,		NULL);
+static struct driver_attribute driver_attr_alstest =
+	__ATTR(alstest, S_IWUSR | S_IRUGO, ltr578_show_als,		NULL);
+static struct driver_attribute driver_attr_ps =
+	__ATTR(ps,      S_IWUSR | S_IRUGO, ltr578_show_ps,		NULL);
+static struct driver_attribute driver_attr_config =
+	__ATTR(config,  S_IWUSR | S_IRUGO, ltr578_show_config,	ltr578_store_config);
+static struct driver_attribute driver_attr_alslv =
+	__ATTR(alslv,   S_IWUSR | S_IRUGO, ltr578_show_alslv,	ltr578_store_alslv);
+static struct driver_attribute driver_attr_alsval =
+	__ATTR(alsval,  S_IWUSR | S_IRUGO, ltr578_show_alsval,	ltr578_store_alsval);
+static struct driver_attribute driver_attr_trace =
+	__ATTR(trace,   S_IWUSR | S_IRUGO, ltr578_show_trace,	ltr578_store_trace);
+static struct driver_attribute driver_attr_status =
+	__ATTR(status,  S_IWUSR | S_IRUGO, ltr578_show_status,	NULL);
+static struct driver_attribute driver_attr_send =
+	__ATTR(send,    S_IWUSR | S_IRUGO, ltr578_show_send,	ltr578_store_send);
+static struct driver_attribute driver_attr_recv =
+	__ATTR(recv,    S_IWUSR | S_IRUGO, ltr578_show_recv,	ltr578_store_recv);
+static struct driver_attribute driver_attr_reg =
+	__ATTR(reg,     S_IWUSR | S_IRUGO, ltr578_show_reg,		NULL);
 
-static DRIVER_ATTR(enable,  S_IWUSR | S_IRUGO, NULL,			ltr578_store_als_enable);
-static DRIVER_ATTR(alscali,	    S_IWUSR | S_IRUGO, ltr578_show_als_cali,	NULL);
+static struct driver_attribute driver_attr_enable =
+	__ATTR(enable,  S_IWUSR | S_IRUGO, NULL,			ltr578_store_als_enable);
+static struct driver_attribute driver_attr_alscali =
+	__ATTR(alscali,	    S_IWUSR | S_IRUGO, ltr578_show_als_cali,	NULL);
 /*--------------------------------------------------------------------------*/
 static struct driver_attribute *ltr578_attr_list[] = {
 	&driver_attr_alstest,
