@@ -2262,18 +2262,30 @@ static ssize_t show_gsensor_test(struct device_driver *ddri, char *buf)
 					accelData[2]);
 }
 
-static DRIVER_ATTR(enable, 0664, stk_enable_show, stk_enable_store);
-static DRIVER_ATTR(sensordata, 0444, stk_value_show, NULL);
-static DRIVER_ATTR(delay, 0664, stk_delay_show, stk_delay_store);
-static DRIVER_ATTR(cali, 0664, stk_cali_show, stk_cali_store);
-static DRIVER_ATTR(offset, 0664, stk_offset_show, stk_offset_store);
-static DRIVER_ATTR(send, 0220, NULL, stk_send_store);
-static DRIVER_ATTR(recv, 0664, stk_recv_show, stk_recv_store);
-static DRIVER_ATTR(allreg, 0444, stk_allreg_show, NULL);
-static DRIVER_ATTR(chipinfo, 0444, stk_chipinfo_show, NULL);
-static DRIVER_ATTR(direction, 0664, stk_direction_show, stk_direction_store);
-static DRIVER_ATTR(selftest, 0664, stk_selftest_show, NULL);
-static DRIVER_ATTR(gsensortest, S_IWUSR | S_IRUGO, show_gsensor_test, NULL);
+static struct driver_attribute driver_attr_enable =
+	__ATTR(enable, 0664, stk_enable_show, stk_enable_store);
+static struct driver_attribute driver_attr_sensordata =
+	__ATTR(sensordata, 0444, stk_value_show, NULL);
+static struct driver_attribute driver_attr_delay =
+	__ATTR(delay, 0664, stk_delay_show, stk_delay_store);
+static struct driver_attribute driver_attr_cali =
+	__ATTR(cali, 0664, stk_cali_show, stk_cali_store);
+static struct driver_attribute driver_attr_offset =
+	__ATTR(offset, 0664, stk_offset_show, stk_offset_store);
+static struct driver_attribute driver_attr_send =
+	__ATTR(send, 0220, NULL, stk_send_store);
+static struct driver_attribute driver_attr_recv =
+	__ATTR(recv, 0664, stk_recv_show, stk_recv_store);
+static struct driver_attribute driver_attr_allreg =
+	__ATTR(allreg, 0444, stk_allreg_show, NULL);
+static struct driver_attribute driver_attr_chipinfo =
+	__ATTR(chipinfo, 0444, stk_chipinfo_show, NULL);
+static struct driver_attribute driver_attr_direction =
+	__ATTR(direction, 0664, stk_direction_show, stk_direction_store);
+static struct driver_attribute driver_attr_selftest =
+	__ATTR(selftest, 0664, stk_selftest_show, NULL);
+static struct driver_attribute driver_attr_gsensortest =
+	__ATTR(gsensortest, S_IWUSR | S_IRUGO, show_gsensor_test, NULL);
 
 static struct driver_attribute *stk_attr_list[] = {
 
