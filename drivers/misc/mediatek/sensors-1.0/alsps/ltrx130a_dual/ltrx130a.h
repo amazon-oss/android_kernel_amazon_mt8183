@@ -92,4 +92,7 @@
 
 extern struct platform_device *get_alsps_platformdev(void);
 
+#define ALSPS_GET_ALS_MODE _IOR(ALSPS, 0x06, int)
+#define ALSPS_GET_ALS_DATA _IOR(ALSPS, 0x07, int)
+
 #endif

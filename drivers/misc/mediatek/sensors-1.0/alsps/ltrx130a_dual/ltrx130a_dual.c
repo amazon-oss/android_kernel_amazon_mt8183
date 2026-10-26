@@ -1263,28 +1263,47 @@ static ssize_t als_store_cali_value(struct device_driver *ddri,
 	return size;
 }
 /*--------------------------------------------------------------------------*/
-static DRIVER_ATTR(als_1,     S_IWUSR | S_IRUGO, als_show_1st,               NULL);
-static DRIVER_ATTR(als_2,     S_IWUSR | S_IRUGO, als_show_2nd,               NULL);
-static DRIVER_ATTR(alstest_1, S_IWUSR | S_IRUGO, als_show_test_1st,          NULL);
-static DRIVER_ATTR(alstest_2, S_IWUSR | S_IRUGO, als_show_test_2nd,          NULL);
-static DRIVER_ATTR(alslv_1,   S_IWUSR | S_IRUGO, als_show_alslv_1st,         als_store_alslv_1st);
-static DRIVER_ATTR(alslv_2,   S_IWUSR | S_IRUGO, als_show_alslv_2nd,         als_store_alslv_2nd);
-static DRIVER_ATTR(alsval_1,  S_IWUSR | S_IRUGO, als_show_alsval_1st,        als_store_alsval_1st);
-static DRIVER_ATTR(alsval_2,  S_IWUSR | S_IRUGO, als_show_alsval_2nd,        als_store_alsval_2nd);
+static struct driver_attribute driver_attr_als_1 =
+	__ATTR(als_1,     S_IWUSR | S_IRUGO, als_show_1st,               NULL);
+static struct driver_attribute driver_attr_als_2 =
+	__ATTR(als_2,     S_IWUSR | S_IRUGO, als_show_2nd,               NULL);
+static struct driver_attribute driver_attr_alstest_1 =
+	__ATTR(alstest_1, S_IWUSR | S_IRUGO, als_show_test_1st,          NULL);
+static struct driver_attribute driver_attr_alstest_2 =
+	__ATTR(alstest_2, S_IWUSR | S_IRUGO, als_show_test_2nd,          NULL);
+static struct driver_attribute driver_attr_alslv_1 =
+	__ATTR(alslv_1,   S_IWUSR | S_IRUGO, als_show_alslv_1st,         als_store_alslv_1st);
+static struct driver_attribute driver_attr_alslv_2 =
+	__ATTR(alslv_2,   S_IWUSR | S_IRUGO, als_show_alslv_2nd,         als_store_alslv_2nd);
+static struct driver_attribute driver_attr_alsval_1 =
+	__ATTR(alsval_1,  S_IWUSR | S_IRUGO, als_show_alsval_1st,        als_store_alsval_1st);
+static struct driver_attribute driver_attr_alsval_2 =
+	__ATTR(alsval_2,  S_IWUSR | S_IRUGO, als_show_alsval_2nd,        als_store_alsval_2nd);
 
-static DRIVER_ATTR(status_1,  S_IWUSR | S_IRUGO, als_show_status_1st,        NULL);
-static DRIVER_ATTR(status_2,  S_IWUSR | S_IRUGO, als_show_status_2nd,        NULL);
+static struct driver_attribute driver_attr_status_1 =
+	__ATTR(status_1,  S_IWUSR | S_IRUGO, als_show_status_1st,        NULL);
+static struct driver_attribute driver_attr_status_2 =
+	__ATTR(status_2,  S_IWUSR | S_IRUGO, als_show_status_2nd,        NULL);
 
-static DRIVER_ATTR(trace,     S_IWUSR | S_IRUGO, ltrx130a_show_trace,        ltrx130a_store_trace);
-static DRIVER_ATTR(config,    S_IWUSR | S_IRUGO, ltrx130a_show_config,       NULL);
-static DRIVER_ATTR(calival,    S_IWUSR | S_IRUGO, als_show_cali_value,       als_store_cali_value);
+static struct driver_attribute driver_attr_trace =
+	__ATTR(trace,     S_IWUSR | S_IRUGO, ltrx130a_show_trace,        ltrx130a_store_trace);
+static struct driver_attribute driver_attr_config =
+	__ATTR(config,    S_IWUSR | S_IRUGO, ltrx130a_show_config,       NULL);
+static struct driver_attribute driver_attr_calival =
+	__ATTR(calival,    S_IWUSR | S_IRUGO, als_show_cali_value,       als_store_cali_value);
 
-static DRIVER_ATTR(reg_1,     S_IWUSR | S_IRUGO, als_show_reg_1st,           NULL);
-static DRIVER_ATTR(reg_2,     S_IWUSR | S_IRUGO, als_show_reg_2nd,           NULL);
-static DRIVER_ATTR(enable_1,  S_IWUSR | S_IRUGO, show_als_enable_1st,        store_als_enable_1st);
-static DRIVER_ATTR(enable_2,  S_IWUSR | S_IRUGO, show_als_enable_2nd,        store_als_enable_2nd);
-static DRIVER_ATTR(alscali_1, S_IWUSR | S_IRUGO, ltrx130a_show_als_cali_1st, NULL);
-static DRIVER_ATTR(alscali_2, S_IWUSR | S_IRUGO, ltrx130a_show_als_cali_2nd, NULL);
+static struct driver_attribute driver_attr_reg_1 =
+	__ATTR(reg_1,     S_IWUSR | S_IRUGO, als_show_reg_1st,           NULL);
+static struct driver_attribute driver_attr_reg_2 =
+	__ATTR(reg_2,     S_IWUSR | S_IRUGO, als_show_reg_2nd,           NULL);
+static struct driver_attribute driver_attr_enable_1 =
+	__ATTR(enable_1,  S_IWUSR | S_IRUGO, show_als_enable_1st,        store_als_enable_1st);
+static struct driver_attribute driver_attr_enable_2 =
+	__ATTR(enable_2,  S_IWUSR | S_IRUGO, show_als_enable_2nd,        store_als_enable_2nd);
+static struct driver_attribute driver_attr_alscali_1 =
+	__ATTR(alscali_1, S_IWUSR | S_IRUGO, ltrx130a_show_als_cali_1st, NULL);
+static struct driver_attribute driver_attr_alscali_2 =
+	__ATTR(alscali_2, S_IWUSR | S_IRUGO, ltrx130a_show_als_cali_2nd, NULL);
 /*--------------------------------------------------------------------------*/
 static struct driver_attribute *ltrx130a_attr_list_common[] = {
 	&driver_attr_trace,        /*trace log*/
