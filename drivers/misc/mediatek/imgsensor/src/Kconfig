@@ -44,6 +44,12 @@ config IMGSENSOR_SUB2
 	  Consider the numbers of sensors and usage on the phone.
 	  Compare the custom usage defined in user-custom folder.
 
+config MTK_CAM_SINGLE_VSDOF_SUPPORT
+	bool MTK_CAM_SINGLE_VSDOF_SUPPORT
+	default n
+	help
+	  Say Y here only if your board supports single Vsdof feature.
+
 config IMGSENSOR_MAIN3
 	string "Custom main3 image sensor"
 	depends on SPECIFY_IMGSENSOR
