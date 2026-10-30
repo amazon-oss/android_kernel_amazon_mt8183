@@ -4382,42 +4382,40 @@ EXIT:
 /**************************************************************
  *
  **************************************************************/
-/*
- *static signed int DIP_mmap(
- *	struct file *pFile, struct vm_area_struct *pVma)
- *{
- *	unsigned long length = 0;
- *	unsigned int pfn = 0x0;
- *
- *	length = (pVma->vm_end - pVma->vm_start);
- *
- *	pVma->vm_page_prot = pgprot_noncached(pVma->vm_page_prot);
- *	pfn = pVma->vm_pgoff << PAGE_SHIFT;
- *
- *
- *	switch (pfn) {
- *	case DIP_A_BASE_HW:
- *		if (length > DIP_REG_RANGE) {
- *			LOG_ERR("mmap range error\n");
- *			LOG_ERR("mod(0x%x),len(0x%lx),dip_regsize(0x%x)\n",
- *			pfn, length, DIP_REG_RANGE);
- *			return -EAGAIN;
- *		}
- *		break;
- *	default:
- *		LOG_ERR("Illegal starting HW addr for mmap!\n");
- *		return -EAGAIN;
- *	}
- *	if (remap_pfn_range(pVma,
- *		pVma->vm_start,
- *		pVma->vm_pgoff,
- *		pVma->vm_end - pVma->vm_start,
- *		pVma->vm_page_prot))
- *		return -EAGAIN;
- *
- *	return 0;
- *}
- */
+static signed int DIP_mmap(
+	struct file *pFile, struct vm_area_struct *pVma)
+{
+	unsigned long length = 0;
+	unsigned int pfn = 0x0;
+
+	length = (pVma->vm_end - pVma->vm_start);
+
+	pVma->vm_page_prot = pgprot_noncached(pVma->vm_page_prot);
+	pfn = pVma->vm_pgoff << PAGE_SHIFT;
+
+
+	switch (pfn) {
+	case DIP_A_BASE_HW:
+		if (length > DIP_REG_RANGE) {
+			LOG_ERR("mmap range error\n");
+			LOG_ERR("mod(0x%x),len(0x%lx),dip_regsize(0x%x)\n",
+			pfn, length, DIP_REG_RANGE);
+			return -EAGAIN;
+		}
+		break;
+	default:
+		LOG_ERR("Illegal starting HW addr for mmap!\n");
+		return -EAGAIN;
+	}
+	if (remap_pfn_range(pVma,
+		pVma->vm_start,
+		pVma->vm_pgoff,
+		pVma->vm_end - pVma->vm_start,
+		pVma->vm_page_prot))
+		return -EAGAIN;
+
+	return 0;
+}
 /**************************************************************
  *
  **************************************************************/
@@ -4431,7 +4429,7 @@ static const struct file_operations IspFileOper = {
 	.open = DIP_open,
 	.release = DIP_release,
 	/* .flush       = mt_dip_flush, */
-	/*  .mmap = DIP_mmap, */
+	.mmap = DIP_mmap,
 	.unlocked_ioctl = DIP_ioctl,
 #ifdef CONFIG_COMPAT
 	.compat_ioctl = DIP_ioctl_compat,

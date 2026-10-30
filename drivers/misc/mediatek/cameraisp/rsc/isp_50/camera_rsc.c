@@ -2534,44 +2534,39 @@ EXIT:
 /*******************************************************************************
  *
  ******************************************************************************/
-/*
- *static signed int RSC_mmap(struct file *pFile, struct vm_area_struct *pVma)
- *{
- *	unsigned long length = 0;
- *	unsigned int pfn = 0x0;
- *
- *	length = pVma->vm_end - pVma->vm_start;
- *	pVma->vm_page_prot = pgprot_noncached(pVma->vm_page_prot);
- *	pfn = pVma->vm_pgoff << PAGE_SHIFT;
- *
- *	LOG_INF(
- *		"mmap:vm_pgoff(0x%lx) pfn(0x%x) phy(0x%lx)
- *		vm_start(0x%lx) vm_end(0x%lx) length(0x%lx)",
- *		pVma->vm_pgoff, pfn, pVma->vm_pgoff << PAGE_SHIFT,
- *			pVma->vm_start, pVma->vm_end, length);
- *
- *	switch (pfn) {
- *	case RSC_BASE_HW:
- *		if (length > RSC_REG_RANGE) {
- *			LOG_ERR("mmap err:mod:0x%x len(0x%lx),REG_RANGE(0x%x)!",
- *				pfn, length, RSC_REG_RANGE);
- *			return -EAGAIN;
- *		}
- *		break;
- *	default:
- *		LOG_ERR("Illegal starting HW addr for mmap!");
- *		return -EAGAIN;
- *	}
- *	if (remap_pfn_range
- *	    (pVma, pVma->vm_start, pVma->vm_pgoff,
- *					pVma->vm_end - pVma->vm_start,
- *							pVma->vm_page_prot)) {
- *		return -EAGAIN;
- *	}
- *
- *	return 0;
- *}
- */
+static signed int RSC_mmap(struct file *pFile, struct vm_area_struct *pVma)
+{
+	long length = 0;
+	unsigned int pfn = 0x0;
+
+	length = pVma->vm_end - pVma->vm_start;
+	/*  */
+	pVma->vm_page_prot = pgprot_noncached(pVma->vm_page_prot);
+	pfn = pVma->vm_pgoff << PAGE_SHIFT;
+
+	LOG_INF("RSC_mmap:vm_pgoff(0x%lx) pfn(0x%x) phy(0x%lx) vm_start(0x%lx) vm_end(0x%lx) length(0x%lx)",
+	     pVma->vm_pgoff, pfn, pVma->vm_pgoff << PAGE_SHIFT, pVma->vm_start, pVma->vm_end, length);
+
+	switch (pfn) {
+	case RSC_BASE_HW:
+		if (length > RSC_REG_RANGE) {
+			LOG_ERR("mmap range error :module:0x%x length(0x%lx),RSC_REG_RANGE(0x%x)!",
+				pfn, length, RSC_REG_RANGE);
+			return -EAGAIN;
+		}
+		break;
+	default:
+		LOG_ERR("Illegal starting HW addr for mmap!");
+		return -EAGAIN;
+	}
+	if (remap_pfn_range
+	    (pVma, pVma->vm_start, pVma->vm_pgoff, pVma->vm_end - pVma->vm_start,
+	     pVma->vm_page_prot)) {
+		return -EAGAIN;
+	}
+	/*  */
+	return 0;
+}
 /*******************************************************************************
  *
  ******************************************************************************/
@@ -2585,7 +2580,7 @@ static const struct file_operations RSCFileOper = {
 	.open = RSC_open,
 	.release = RSC_release,
 	/* .flush   = mt_RSC_flush, */
-	/* .mmap = RSC_mmap, */
+	.mmap = RSC_mmap,
 	.unlocked_ioctl = RSC_ioctl,
 #ifdef CONFIG_COMPAT
 	.compat_ioctl = RSC_ioctl_compat,
