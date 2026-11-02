@@ -3,6 +3,8 @@
  * Copyright (c) 2021 MediaTek Inc.
 */
 
+#include <linux/of_gpio.h>
+#include <linux/gpio.h>
 #include <mtk_spm.h>
 #include <mtk_clkbuf_ctl.h>
 #include <mtk_clkbuf_common.h>
@@ -1506,6 +1508,88 @@ struct kobj_attribute *attr, char *buf)
 	return len;
 }
 
+#if defined(CONFIG_CLKBUF_MT8183_XOWCN_COCLOCK)
+static bool is_clk_buf_xowcn_coclock(struct device_node *np)
+{
+	int xowcn_gpio, ret;
+
+	xowcn_gpio = of_get_named_gpio(np, "xowcn-gpios", 0);
+	if (xowcn_gpio < 0) {
+		pr_info("%s, get gpio fail\n", __func__);
+		return false;
+	}
+
+	ret = gpio_request(xowcn_gpio, "xowcn_gpio");
+	if (ret) {
+		pr_info("%s, request gpio fail, ret=%d\n", __func__, ret);
+		return false;
+	}
+
+	ret = gpio_direction_input(xowcn_gpio);
+	if (ret) {
+		pr_info("%s, gpio direction input fail, ret=%d\n", __func__, ret);
+		gpio_free(xowcn_gpio);
+		return false;
+	}
+
+	ret = gpio_get_value(xowcn_gpio);
+	pr_info("%s, gpio value=%d\n", __func__, ret);
+
+	gpio_free(xowcn_gpio);
+
+	return ret ? true : false;
+}
+
+#define IDME_OF_COTMS_CAL       "/idme/co_tms_cal"
+#define CAL_SIZE 32
+static int clk_buf_set_capid_from_idme(void)
+{
+	struct device_node *np;
+	char *cotms_cal, *data;
+	char buf[CAL_SIZE] = { 0 };
+	uint32_t capid;
+	int ret;
+
+	np = of_find_node_by_path(IDME_OF_COTMS_CAL);
+	if (!np) {
+		pr_info("%s, cannot find node %s\n", __func__, IDME_OF_COTMS_CAL);
+		return -ENODEV;
+	} else {
+		cotms_cal = (char *)of_get_property(np, "value", NULL);
+		if (!cotms_cal) {
+			pr_info("%s, cannot get cotms_cal value\n", __func__);
+			return -EINVAL;
+		} else {
+			strncpy(buf, cotms_cal, CAL_SIZE - 1);
+			cotms_cal = buf;
+			pr_info("%s, cotms_cal: %s\n", __func__, cotms_cal);
+		}
+	}
+
+	data = strsep(&cotms_cal, ",");
+	if (!data) {
+		pr_info("%s, cannot find capid in cotms_cal\n", __func__);
+		return -EINVAL;
+	} else
+		pr_info("%s, capid: %s\n", __func__, data);
+
+	ret = kstrtoint(data, 16, &capid);
+	if (ret) {
+		pr_info("%s: cannot parse capid, ret=%d\n", __func__, ret);
+		return ret;
+	}
+
+	if (capid > PMIC_XO_CDAC_FPM_MASK) {
+		pr_info("%s: invalid capid, %d\n", __func__, capid);
+		return -EINVAL;
+	}
+
+	capid_trim_write(capid);
+
+	return 0;
+}
+#endif
+
 DEFINE_ATTR_RW(clk_buf_ctrl);
 DEFINE_ATTR_RW(clk_buf_debug);
 DEFINE_ATTR_RW(clk_buf_bblpm);
@@ -1568,6 +1652,16 @@ int clk_buf_dts_map(void)
 			CLK_BUF6_STATUS_PMIC = vals[5];
 			CLK_BUF7_STATUS_PMIC = vals[6];
 		}
+
+#if defined(CONFIG_CLKBUF_MT8183_XOWCN_COCLOCK)
+		if (is_clk_buf_xowcn_coclock(node)) {
+			CLK_BUF2_STATUS_PMIC = CLOCK_BUFFER_SW_CONTROL;
+			ret = clk_buf_set_capid_from_idme();
+			if (ret)
+				return ret;
+		}
+#endif
+
 		ret = of_property_read_u32_array(node,
 				"mediatek,clkbuf-driving-current",
 				vals, CLKBUF_NUM);
