@@ -555,8 +555,6 @@ static void __spm_check_dram_type(void)
 		__spmfw_idx = SPMFW_LP4X_2CH_3200;
 	else if (ddr_type == TYPE_LPDDR3 && ddr_hz == 1866)
 		__spmfw_idx = SPMFW_LP3_1CH_1866;
-	else if (ddr_type == TYPE_LPDDR4 && ddr_hz == 2400)
-		__spmfw_idx = SPMFW_LP4_2CH_2400;
 	printk_deferred("[name:spm&]#@# %s(%d) __spmfw_idx 0x%x (type:%d freq:%d)\n",
 		__func__, __LINE__, __spmfw_idx, ddr_type, ddr_hz);
 };
