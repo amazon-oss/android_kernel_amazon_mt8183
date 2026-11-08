@@ -30,4 +30,11 @@ extern unsigned int  zte_s5k4h7_sub_read_region(struct i2c_client *client,
 unsigned int cam_cal_get_sensor_list
 		(struct stCAM_CAL_LIST_STRUCT **ppCamcalList);
 
+unsigned int cam_cal_front_read_region(
+	struct i2c_client *client, unsigned int addr,
+	unsigned char *data, unsigned int size);
+unsigned int cam_cal_rear_read_region(
+	struct i2c_client *client, unsigned int addr,
+	unsigned char *data, unsigned int size);
+
 #endif				/* __CAM_CAL_LIST_H */

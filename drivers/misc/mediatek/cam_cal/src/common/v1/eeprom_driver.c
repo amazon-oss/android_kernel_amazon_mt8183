@@ -21,6 +21,7 @@
 #include "cam_cal_list.h"
 #include "eeprom_i2c_dev.h"
 #include "eeprom_i2c_common_driver.h"
+#include "kd_imgsensor.h"
 #include <linux/dma-mapping.h>
 #ifdef CONFIG_COMPAT
 /* 64 bit */
@@ -544,6 +545,7 @@ static long EEPROM_drv_ioctl(struct file *file,
 	/*u8 *tempP = NULL; */
 	struct stCAM_CAL_INFO_STRUCT *ptempbuf = NULL;
 	struct stCAM_CAL_CMD_INFO_STRUCT *pcmdInf = NULL;
+	bool use_idme = false;
 
 #ifdef CAM_CALGETDLT_DEBUG
 	struct timeval ktv1, ktv2;
@@ -597,6 +599,19 @@ static long EEPROM_drv_ioctl(struct file *file,
 		pr_debug("ptempbuf is Null !!!");
 		return -EFAULT;
 	}
+
+#if defined(CONFIG_CAM_OTP_DATA_USE_IDME)
+	if (ptempbuf->sensorID == HI556_SENSOR_ID ||
+		ptempbuf->sensorID == HI556SEC_SENSOR_ID ||
+		ptempbuf->sensorID == OV02B_SENSOR_ID ||
+		ptempbuf->sensorID == OV02BSEC_SENSOR_ID ||
+		ptempbuf->sensorID == GC5035_SENSOR_ID ||
+		ptempbuf->sensorID == GC5035SEC_SENSOR_ID ||
+		ptempbuf->sensorID == GC02M1TR_SENSOR_ID ||
+		ptempbuf->sensorID == GC02M1TRSEC_SENSOR_ID) {
+		use_idme = true;
+	}
+#endif
 	switch (a_u4Command) {
 
 	case CAM_CALIOC_S_WRITE:	/*Note: Write Command is Unverified! */
@@ -681,7 +696,8 @@ static long EEPROM_drv_ioctl(struct file *file,
 			return -EFAULT;
 		}
 
-		if (pcmdInf != NULL && g_lastDevID != ptempbuf->deviceID) {
+		if (!use_idme && pcmdInf != NULL &&
+		    g_lastDevID != ptempbuf->deviceID) {
 			if (EEPROM_set_i2c_bus(ptempbuf->deviceID,
 					       pcmdInf) != 0) {
 				pr_debug("deviceID Error!\n");
