@@ -471,6 +471,8 @@ static long ion_sys_cache_sync(struct ion_client *client,
 	case ION_CACHE_FLUSH_BY_RANGE:
 
 		sync_va = (unsigned long)param->va;
+		if (!from_kernel)
+			sync_va = untagged_addr(sync_va);
 
 		if (sync_size == 0 || sync_va == 0) {
 			/* whole buffer cache sync
