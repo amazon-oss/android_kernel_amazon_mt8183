@@ -1618,6 +1618,11 @@ static void nl_data_handler(struct sk_buff *skb)
 	struct fgd_nl_msg_t *fgd_msg, *fgd_ret_msg;
 	int size = 0;
 
+	if (skb->len < NLMSG_HDRLEN + FGD_NL_MSG_T_HDR_LEN) {
+		bm_err("[FGERR]short MTKFG netlink packet!%d\n", skb->len);
+		return;
+	}
+
 	nlh = (struct nlmsghdr *)skb->data;
 	pid = NETLINK_CREDS(skb)->pid;
 	uid = NETLINK_CREDS(skb)->uid;
@@ -1643,24 +1648,35 @@ static void nl_data_handler(struct sk_buff *skb)
 		return;
 	}
 
-	size = fgd_msg->fgd_ret_data_len + FGD_NL_MSG_T_HDR_LEN;
-
 	/* protection from malicious process */
 	if (fgd_msg->fgd_ret_data_len > FGD_NL_MSG_MAX_LEN) {
 		bm_err("illegal fgd_ret_data_len data length, ignore it.");
 		return;
 	}
 
-	fgd_ret_msg = vmalloc(size);
-	if (!fgd_ret_msg)
+	size = min_t(int, skb->len - NLMSG_HDRLEN,
+		sizeof(struct fgd_nl_msg_t));
+
+	fgd_msg = vmalloc(sizeof(struct fgd_nl_msg_t));
+	if (!fgd_msg)
 		return;
 
-	memset(fgd_ret_msg, 0, size);
+	memset(fgd_msg, 0, sizeof(struct fgd_nl_msg_t));
+	memcpy(fgd_msg, data, size);
 
-	bmd_ctrl_cmd_from_user(data, fgd_ret_msg);
+	fgd_ret_msg = vmalloc(sizeof(struct fgd_nl_msg_t));
+	if (!fgd_ret_msg) {
+		vfree(fgd_msg);
+		return;
+	}
+
+	memset(fgd_ret_msg, 0, sizeof(struct fgd_nl_msg_t));
+
+	bmd_ctrl_cmd_from_user(fgd_msg, fgd_ret_msg);
 	nl_send_to_user(pid, seq, fgd_ret_msg);
 
 	vfree(fgd_ret_msg);
+	vfree(fgd_msg);
 }
 
 int wakeup_fg_algo(unsigned int flow_state)
