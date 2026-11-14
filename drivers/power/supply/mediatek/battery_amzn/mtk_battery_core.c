@@ -4620,20 +4620,23 @@ void bmd_ctrl_cmd_from_user(void *nl_data, struct fgd_nl_msg_t *ret_msg)
 	{
 		fg_cmd_check(msg);
 
-		bm_err("%s", &msg->fgd_data[0]);
+		bm_err("%.*s", FGD_NL_MSG_MAX_LEN, &msg->fgd_data[0]);
 	}
 	break;
 
 	case FG_DAEMON_CMD_DUMP_LOG:
 	{
+		size_t len = strnlen(&msg->fgd_data[0],
+			sizeof(gm.proc_log) - 1);
+
 		gm.proc_subcmd = msg->fgd_subcmd;
 		gm.proc_subcmd_para1 = msg->fgd_subcmd_para1;
 		memset(gm.proc_log, 0, 4096);
-		strncpy(gm.proc_log, &msg->fgd_data[0],
-			strlen(&msg->fgd_data[0]));
+		strncpy(gm.proc_log, &msg->fgd_data[0], len);
+		gm.proc_log[len] = '\0';
 		bm_err("[fr] FG_DAEMON_CMD_DUMP_LOG %d %d %d\n",
 			msg->fgd_subcmd, msg->fgd_subcmd_para1,
-			(int)strlen(&msg->fgd_data[0]));
+			(int)len);
 	}
 	break;
 
