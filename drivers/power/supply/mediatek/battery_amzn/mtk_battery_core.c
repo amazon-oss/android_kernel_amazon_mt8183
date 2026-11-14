@@ -3256,17 +3256,19 @@ void fg_daemon_get_data(
 
 }
 
-void fg_cmd_check(struct fgd_nl_msg_t *msg)
+int fg_cmd_check(struct fgd_nl_msg_t *msg)
 {
-	while (msg->fgd_subcmd == 0 &&
+	if (msg->fgd_subcmd == 0 &&
 		msg->fgd_subcmd_para1 != FGD_NL_MSG_T_HDR_LEN) {
 		bm_err("fuel gauge version cmd:%d %d error %d != %d\n",
 			msg->fgd_cmd,
 			msg->fgd_subcmd,
 			FGD_NL_MSG_T_HDR_LEN,
 			msg->fgd_subcmd_para1);
-		msleep(5000);
+		return -EINVAL;
 	}
+
+	return 0;
 }
 
 void fg_daemon_comm_INT_data(char *rcv, char *ret)
@@ -3631,7 +3633,8 @@ void bmd_ctrl_cmd_from_user(void *nl_data, struct fgd_nl_msg_t *ret_msg)
 	case FG_DAEMON_CMD_SET_DAEMON_PID:
 		{
 
-			fg_cmd_check(msg);
+			if (fg_cmd_check(msg))
+				break;
 
 			/* check is daemon killed case*/
 			if (gm.g_fgd_pid == 0) {
@@ -3699,7 +3702,8 @@ void bmd_ctrl_cmd_from_user(void *nl_data, struct fgd_nl_msg_t *ret_msg)
 
 	case FG_DAEMON_CMD_GET_DATA:
 		{
-			fg_cmd_check(msg);
+			if (fg_cmd_check(msg))
+				break;
 			fg_daemon_get_data(&msg->fgd_data[0],
 				&ret_msg->fgd_data[0]);
 			ret_msg->fgd_data_len =
@@ -3717,7 +3721,8 @@ void bmd_ctrl_cmd_from_user(void *nl_data, struct fgd_nl_msg_t *ret_msg)
 
 	case FG_DAEMON_CMD_GET_CUSTOM_SETTING:
 		{
-			fg_cmd_check(msg);
+			if (fg_cmd_check(msg))
+				break;
 			bm_err("[fr] data len:%d custom data length = %d\n",
 				(int)sizeof(fg_cust_data),
 				ret_msg->fgd_data_len);
@@ -4619,7 +4624,8 @@ void bmd_ctrl_cmd_from_user(void *nl_data, struct fgd_nl_msg_t *ret_msg)
 
 	case FG_DAEMON_CMD_PRINT_LOG:
 	{
-		fg_cmd_check(msg);
+		if (fg_cmd_check(msg))
+			break;
 
 		bm_err("%.*s", FGD_NL_MSG_MAX_LEN, &msg->fgd_data[0]);
 	}
