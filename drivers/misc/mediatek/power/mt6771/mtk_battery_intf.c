@@ -106,8 +106,8 @@ signed int battery_get_uisoc(void)
 			(boot_mode == FACTORY_BOOT) ||
 			(boot_mode == ATE_FACTORY_BOOT))
 			return 75;
-		else if (boot_mode == 0)
-			return gm->ui_soc;
+
+		return gm->ui_soc;
 	}
 
 	return 50;
