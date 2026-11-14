@@ -3062,6 +3062,18 @@ void fg_drv_thread_hrtimer_init(void)
 	hrtimer_start(&gm.fg_hrtimer, ktime, HRTIMER_MODE_REL);
 }
 
+static unsigned int fg_daemon_data_size(
+	struct fgd_cmd_param_t_6 *prcv, unsigned int obj_size)
+{
+	unsigned int size = min_t(unsigned int, prcv->size,
+		sizeof(prcv->input));
+
+	if (prcv->idx >= obj_size)
+		return 0;
+
+	return min_t(unsigned int, size, obj_size - prcv->idx);
+}
+
 void fg_daemon_send_data(
 	char *rcv,
 	char *ret)
@@ -3101,7 +3113,7 @@ void fg_daemon_send_data(
 			ptr = (char *)&gm.fg_data;
 			memcpy(&ptr[prcv->idx],
 				prcv->input,
-				prcv->size);
+				fg_daemon_data_size(prcv, sizeof(gm.fg_data)));
 
 			bm_debug(
 				"FG_DATA_TYPE_TABLE type:%d size:%d %d idx:%d\n",
@@ -3127,7 +3139,7 @@ void fg_daemon_send_data(
 			ptr = (char *)&fg_log_data;
 			memcpy(&ptr[prcv->idx],
 				prcv->input,
-				prcv->size);
+				fg_daemon_data_size(prcv, sizeof(fg_log_data)));
 
 			bm_debug(
 				"FG_DATA_TYPE_TABLE type:%d size:%d %d idx:%d\n",
@@ -3159,7 +3171,8 @@ void fg_daemon_send_data(
 			ptr = (char *)&(gm.use_aging_zcv);
 			memcpy(&ptr[prcv->idx],
 				prcv->input,
-				prcv->size);
+				fg_daemon_data_size(prcv,
+				sizeof(gm.use_aging_zcv)));
 
 			bm_debug(
 				"FG_USE_2ND_ZCV type:%d size:%d %d idx:%d\n",
@@ -3221,7 +3234,9 @@ void fg_daemon_get_data(
 			}
 
 			ptr = (char *)&fg_table_cust_data;
-			memcpy(pret->input, &ptr[prcv->idx], pret->size);
+			memcpy(pret->input, &ptr[prcv->idx],
+				fg_daemon_data_size(prcv,
+				sizeof(fg_table_cust_data)));
 			bm_debug(
 				"FG_DATA_TYPE_TABLE type:%d size:%d %d idx:%d\n",
 				prcv->type,
