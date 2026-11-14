@@ -520,7 +520,7 @@ static int battery_get_property(struct power_supply *psy,
 		container_of(psy->desc, struct battery_data, psd);
 
 	struct charger_consumer *charger_consumer = gm.pbat_consumer;
-	struct charger_manager *cm;
+	struct charger_manager *cm = NULL;
 
 	if ((!IS_ERR_OR_NULL(charger_consumer)) &&
 		(!IS_ERR_OR_NULL(charger_consumer->cm))) {
