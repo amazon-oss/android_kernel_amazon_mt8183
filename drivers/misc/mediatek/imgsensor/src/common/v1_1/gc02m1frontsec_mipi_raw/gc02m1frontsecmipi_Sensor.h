@@ -80,7 +80,7 @@ struct imgsensor_struct {
 	kal_uint16 current_fps;
 	kal_bool   autoflicker_en;
 	kal_bool   test_pattern;
-	MSDK_SCENARIO_ID_ENUM current_scenario_id;
+	enum MSDK_SCENARIO_ID_ENUM current_scenario_id;
 	kal_uint8  ihdr_en;
 	kal_uint8 i2c_write_id;
 };
