@@ -15,7 +15,8 @@
 vmalloc=400M slub_debug=OFZPU swiotlb=noforce page_owner=on \
 cgroup.memory=nosocket,nokmem \
 androidboot.hardware=mt8183 \
-firmware_class.path=/vendor/firmware loop.max_part=7 clk_ignore_unused";
+firmware_class.path=/vendor/firmware loop.max_part=7 clk_ignore_unused \
+restrict_cma_redirect=false";
 };
 
 &ccifdriver {
