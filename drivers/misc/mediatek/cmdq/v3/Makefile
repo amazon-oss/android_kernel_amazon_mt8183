@@ -102,8 +102,14 @@ endif
 endif
 
 ifeq ($(strip $(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)),y)
+ifeq ($(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT),y)
+ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/trustzone
+ccflags-y += -DCMDQ_SECURE_TEE_SUPPORT
+obj-y += cmdq_sec_trustzone.o
+else
 ccflags-y += -DCMDQ_SECURE_TEE_SUPPORT
 obj-y += cmdq_sec_gp.o
+endif
 endif
 
 # platform dependent definition

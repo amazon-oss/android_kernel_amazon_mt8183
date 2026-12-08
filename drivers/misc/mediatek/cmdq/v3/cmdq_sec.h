@@ -10,6 +10,9 @@
 
 #if defined(CMDQ_SECURE_PATH_SUPPORT)
 #include "cmdq_sec_iwc_common.h"
+#if defined(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT)
+#include "cmdq_sec_trustzone.h"
+#else
 #if defined(CMDQ_SECURE_TEE_SUPPORT)
 #include "tee_client_api.h"
 #endif
@@ -17,6 +20,7 @@
 #include "cmdq_sec_gp.h"
 #else
 #include "cmdq_sec_trustonic.h"
+#endif
 #endif
 #if defined(CMDQ_SECURE_MTEE_SUPPORT)
 #include "cmdq_sec_mtee.h"
