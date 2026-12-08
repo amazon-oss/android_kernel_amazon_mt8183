@@ -2069,6 +2069,17 @@ out:
 	return ret;
 }
 
+#ifdef M4U_MTEE_SERVICE_ENABLE
+int m4u_mtee_reg_backup_sec(void)
+{
+	return m4u_tee_en ? m4u_reg_backup_sec() : 0;
+}
+
+int m4u_mtee_reg_restore_sec(void)
+{
+	return m4u_tee_en ? m4u_reg_restore_sec() : 0;
+}
+#else
 static void m4u_early_suspend(void)
 {
 	M4UMSG("m4u_early_suspend +, %d\n", m4u_tee_en);
@@ -2119,6 +2130,7 @@ static int m4u_fb_notifier_callback(struct notifier_block *self,
 
 	return 0;
 }
+#endif
 
 int m4u_map_nonsec_buf(int port, unsigned int mva, unsigned int size)
 {
@@ -2921,7 +2933,7 @@ static int m4u_suspend(struct platform_device *pdev, pm_message_t mesg)
 
 static int m4u_resume(struct platform_device *pdev)
 {
-#ifdef M4U_TEE_SERVICE_ENABLE
+#if defined(M4U_TEE_SERVICE_ENABLE) && !defined(M4U_MTEE_SERVICE_ENABLE)
 	m4u_late_resume();
 #endif
 	m4u_reg_restore();
@@ -3069,7 +3081,7 @@ static int __init MTK_M4U_Init(void)
 	m4u_profile_init();
 #endif
 
-#ifdef M4U_TEE_SERVICE_ENABLE
+#if defined(M4U_TEE_SERVICE_ENABLE) && !defined(M4U_MTEE_SERVICE_ENABLE)
 	m4u_fb_notifier.notifier_call = m4u_fb_notifier_callback;
 	ret = fb_register_client(&m4u_fb_notifier);
 	if (ret)

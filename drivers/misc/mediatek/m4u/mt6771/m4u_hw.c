@@ -1680,7 +1680,13 @@ int m4u_reg_backup(void)
 	for (m4u_id = 0; m4u_id < TOTAL_M4U_NUM; m4u_id++) {
 		m4u_base = gM4UBaseAddr[m4u_id];
 		__M4U_BACKUP(m4u_base, REG_MMUg_PT_BASE, *(pReg++));
+#ifdef M4U_MTEE_SERVICE_ENABLE
+		if (m4u_id == 0)
+			m4u_mtee_reg_backup_sec();
+		pReg++;
+#else
 		__M4U_BACKUP(m4u_base, REG_MMUg_PT_BASE_SEC, *(pReg++));
+#endif
 		__M4U_BACKUP(m4u_base, REG_MMU_SEC_ABORT_INFO, *(pReg++));
 		__M4U_BACKUP(m4u_base, REG_MMU_STANDARD_AXI_MODE, *(pReg++));
 		__M4U_BACKUP(m4u_base, REG_MMU_PRIORITY, *(pReg++));
@@ -1763,7 +1769,13 @@ int m4u_reg_restore(void)
 	for (m4u_id = 0; m4u_id < TOTAL_M4U_NUM; m4u_id++) {
 		m4u_base = gM4UBaseAddr[m4u_id];
 		__M4U_RESTORE(m4u_base, REG_MMUg_PT_BASE, *(pReg++));
+#ifdef M4U_MTEE_SERVICE_ENABLE
+		if (m4u_id == 0)
+			m4u_mtee_reg_restore_sec();
+		pReg++;
+#else
 		__M4U_RESTORE(m4u_base, REG_MMUg_PT_BASE_SEC, *(pReg++));
+#endif
 		__M4U_RESTORE(m4u_base, REG_MMU_SEC_ABORT_INFO, *(pReg++));
 		__M4U_RESTORE(m4u_base, REG_MMU_STANDARD_AXI_MODE, *(pReg++));
 		__M4U_RESTORE(m4u_base, REG_MMU_PRIORITY, *(pReg++));
@@ -2467,8 +2479,10 @@ int m4u_reg_init(struct m4u_domain *m4u_domain,
 	{
 		M4U_WriteReg32(gM4UBaseAddr[m4u_id], REG_MMUg_PT_BASE,
 			       (unsigned int)m4u_domain->pgd_pa);
+#ifndef M4U_MTEE_SERVICE_ENABLE
 		M4U_WriteReg32(gM4UBaseAddr[m4u_id], REG_MMUg_PT_BASE_SEC,
 			       (unsigned int)m4u_domain->pgd_pa);
+#endif
 
 		regval = M4U_ReadReg32(gM4UBaseAddr[m4u_id], REG_MMU_CTRL_REG);
 

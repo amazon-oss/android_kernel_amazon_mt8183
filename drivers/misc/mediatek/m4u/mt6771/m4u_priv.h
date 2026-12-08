@@ -39,6 +39,8 @@
 	defined(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)
 #define M4U_TEE_SERVICE_ENABLE
 #define M4U_MTEE_SERVICE_ENABLE
+int m4u_mtee_reg_backup_sec(void);
+int m4u_mtee_reg_restore_sec(void);
 #endif
 
 /* m4u mtee support relay on geniezone */
