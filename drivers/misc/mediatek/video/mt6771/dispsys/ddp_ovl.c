@@ -1117,13 +1117,33 @@ void print_layer_config_args(int module, int local_layer,
 
 static int ovl_is_sec[OVL_NUM];
 
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+static int ovl_get_sec_mode(enum DISP_MODULE_ENUM module)
+{
+	enum CMDQ_DISP_MODE mode = CMDQ_DISP_NON_SUPPORTED_MODE;
+
+	if (primary_display_is_decouple_mode())
+		mode = CMDQ_DISP_SINGLE_MODE;
+	else
+		mode = CMDQ_DISP_VIDEO_MODE;
+
+	return mode;
+}
+#endif
+
 static inline int ovl_switch_to_sec(enum DISP_MODULE_ENUM module, void *handle)
 {
 	unsigned int ovl_idx = ovl_to_index(module);
 	enum CMDQ_ENG_ENUM cmdq_engine;
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+	enum CMDQ_DISP_MODE mode = ovl_get_sec_mode(module);
+#endif
 
 	cmdq_engine = ovl_to_cmdq_engine(module);
 	cmdqRecSetSecure(handle, 1);
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+	cmdqRecSetSecureMode(handle, mode);
+#endif
 	/*
 	 * set engine as sec port, it will to access
 	 * the sec memory EMI_MPU protected
