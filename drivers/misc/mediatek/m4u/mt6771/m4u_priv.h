@@ -35,6 +35,12 @@
 #define M4U_TEE_SERVICE_ENABLE
 #endif
 
+#if defined(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT) && \
+	defined(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)
+#define M4U_TEE_SERVICE_ENABLE
+#define M4U_MTEE_SERVICE_ENABLE
+#endif
+
 /* m4u mtee support relay on geniezone */
 #if defined(CONFIG_MTK_ENABLE_GENIEZONE)
 #define M4U_GZ_SERVICE_ENABLE

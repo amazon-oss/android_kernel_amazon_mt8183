@@ -36,3 +36,6 @@ obj-y += m4u.o m4u_mva.o m4u_pgtable.o m4u_vpu_ut.o m4u_debug.o
 ifeq ($(CONFIG_MTK_TEE_GP_SUPPORT),y)
 obj-y += m4u_sec_gp.o
 endif
+ifeq ($(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT)$(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT),yy)
+obj-y += m4u_sec_mtee.o
+endif

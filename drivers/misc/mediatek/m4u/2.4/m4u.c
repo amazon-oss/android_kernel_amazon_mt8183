@@ -1677,7 +1677,11 @@ static int MTK_M4U_flush(struct file *filp, fl_owner_t a_id)
 }
 
 #ifdef M4U_TEE_SERVICE_ENABLE
+#ifdef M4U_MTEE_SERVICE_ENABLE
+#include "m4u_sec_mtee.h"
+#else
 #include "m4u_sec_gp.h"
+#endif
 static DEFINE_MUTEX(gM4u_sec_init);
 
 static int __m4u_sec_init(void)
@@ -2171,6 +2175,20 @@ out:
 	return ret;
 }
 
+#ifdef M4U_MTEE_SERVICE_ENABLE
+static int __init m4u_mtee_late_init(void)
+{
+	int ret;
+
+	mutex_lock(&gM4u_sec_init);
+	ret = m4u_sec_init();
+	mutex_unlock(&gM4u_sec_init);
+	if (ret)
+		M4UMSG("%s: m4u_sec_init failed %d\n", __func__, ret);
+	return 0;
+}
+late_initcall_sync(m4u_mtee_late_init);
+#endif
 
 #endif
 
