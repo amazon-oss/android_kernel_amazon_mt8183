@@ -893,7 +893,7 @@ static int m4u_debug_set(void *data, u64 val)
 		ret = KREE_AllocSecurechunkmemWithTag(0,
 			&sec_handle, 0, 0x1000, "m4u_ut");
 		if (ret != TZ_RESULT_SUCCESS) {
-			IONMSG(
+			M4UMSG(
 				"KREE_AllocSecurechunkmemWithTag failed, ret is 0x%x\n",
 				ret);
 			return ret;
