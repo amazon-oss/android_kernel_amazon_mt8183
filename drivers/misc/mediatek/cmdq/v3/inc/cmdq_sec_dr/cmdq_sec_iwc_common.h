@@ -175,6 +175,9 @@ struct iwcCmdqMetadata_t {
 
 	uint64_t enginesNeedDAPC;
 	uint64_t enginesNeedPortSecurity;
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+	uint32_t secMode;
+#endif
 };
 
 struct iwcCmdqPathResource_t {

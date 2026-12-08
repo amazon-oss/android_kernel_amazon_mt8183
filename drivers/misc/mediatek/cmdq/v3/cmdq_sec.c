@@ -482,6 +482,9 @@ s32 cmdq_sec_fill_iwc_command_msg_unlocked(
 	iwc->command.metadata.enginesNeedPortSecurity =
 		cmdq_sec_get_secure_engine(
 		task->secData.enginesNeedPortSecurity);
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+	iwc->command.metadata.secMode = task->sec_mode;
+#endif
 
 	memset(iwcex, 0x0, sizeof(*iwcex));
 	memset(iwcex2, 0x0, sizeof(*iwcex2));

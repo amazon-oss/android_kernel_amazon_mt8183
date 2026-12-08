@@ -699,6 +699,9 @@ struct cmdqRecStruct {
 	void *user_private;
 
 	struct cmdqSecDataStruct secData;	/* secure execution data */
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+	enum CMDQ_DISP_MODE sec_mode;
+#endif
 
 	/* for CPR conditional and variable use */
 	struct cmdq_v3_replace_struct replace_instr;

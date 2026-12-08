@@ -87,6 +87,7 @@ static s32 cmdq_sec_command_to_k44(const struct iwcCmdqCommand_t *src,
 	dst->metadata.enginesNeedPortSecurity =
 		cmdq_sec_engines_to_k44(meta->enginesNeedPortSecurity,
 			&dropped);
+	dst->metadata.secMode = meta->secMode;
 
 	dst->hNormalTask = src->hNormalTask;
 

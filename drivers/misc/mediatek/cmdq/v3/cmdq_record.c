@@ -552,6 +552,9 @@ s32 cmdq_task_duplicate(struct cmdqRecStruct *handle,
 		handle_new->secData = handle->secData;
 		cmdq_task_set_secure(handle_new,
 			handle_new->secData.is_secure);
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+		handle_new->sec_mode = handle->sec_mode;
+#endif
 
 		if (handle_new->secData.addrMetadataCount) {
 			u32 buf_size = handle->secData.addrMetadataCount *
@@ -1255,6 +1258,9 @@ s32 cmdq_task_reset(struct cmdqRecStruct *handle)
 		handle->secData.enginesNeedDAPC = 0LL;
 		handle->secData.enginesNeedPortSecurity = 0LL;
 	}
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+	handle->sec_mode = CMDQ_DISP_NON_SUPPORTED_MODE;
+#endif
 
 	/* performance debug begin */
 	if (cmdq_core_profile_exec_enabled()) {
@@ -1307,6 +1313,18 @@ s32 cmdq_task_is_secure(struct cmdqRecStruct *handle)
 
 	return handle->secData.is_secure;
 }
+
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+s32 cmdq_task_set_secure_mode(struct cmdqRecStruct *handle,
+	enum CMDQ_DISP_MODE mode)
+{
+	if (handle == NULL)
+		return -EFAULT;
+
+	handle->sec_mode = mode;
+	return 0;
+}
+#endif
 
 s32 cmdq_task_secure_enable_dapc(struct cmdqRecStruct *handle,
 	const u64 engineFlag)
@@ -3822,6 +3840,14 @@ s32 cmdqRecIsSecure(struct cmdqRecStruct *handle)
 {
 	return cmdq_task_is_secure(handle);
 }
+
+/* tablet use */
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+s32 cmdqRecSetSecureMode(struct cmdqRecStruct *handle, enum CMDQ_DISP_MODE mode)
+{
+	return cmdq_task_set_secure_mode(handle, mode);
+}
+#endif
 
 s32 cmdqRecSecureEnableDAPC(struct cmdqRecStruct *handle, const u64 engineFlag)
 {
