@@ -1688,6 +1688,10 @@ if (unlikely(err)) {				\
 
 static s8 cmdq_op_get_subsys(struct cmdqRecStruct *handle, u32 addr)
 {
+#ifdef CONFIG_MTK_IN_HOUSE_TEE_SUPPORT
+	if (handle && handle->secData.is_secure)
+		return cmdq_core_subsys_from_phys_addr(addr);
+#endif
 	return CMDQ_SPECIAL_SUBSYS_ADDR;
 }
 
