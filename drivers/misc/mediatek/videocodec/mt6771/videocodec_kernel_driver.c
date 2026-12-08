@@ -21,6 +21,7 @@
 #include <asm/page.h>
 #include <linux/vmalloc.h>
 #include <linux/interrupt.h>
+#include <linux/irq.h>
 /* #include <mach/irqs.h> */
 /* #include <mach/x_define_irq.h> */
 #include <linux/wait.h>
@@ -1231,8 +1232,25 @@ static long vcodec_lockhw(unsigned long arg)
 				vdec_power_on();
 #endif
 #endif
+#if defined(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT) && \
+	defined(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)	/* Morris Yang moved to TEE */
+				if (rHWLock.bSecureInst == VAL_FALSE) {
+					if (request_irq
+						(VDEC_IRQ_ID,
+						(irq_handler_t) video_intr_dlr,
+						IRQF_TRIGGER_LOW, VCODEC_DEVNAME,
+						NULL) < 0)
+						pr_debug
+							("[VCODEC_DEBUG][ERROR] error to request dec irq\n");
+					else
+						pr_debug
+							("[VCODEC_DEBUG] success to request dec irq\n");
+					/* enable_irq(VDEC_IRQ_ID); */
+				}
+#else
 				if (rHWLock.bSecureInst == VAL_FALSE)
 					enable_irq(VDEC_IRQ_ID);
+#endif
 
 #ifdef ENABLE_MMDVFS_VDEC
 				VdecDvfsMonitorStart();
@@ -1422,7 +1440,21 @@ static long vcodec_lockhw(unsigned long arg)
 						venc_power_on();
 #endif
 #endif
+#if defined(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT) && \
+	defined(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)
+						if (rHWLock.bSecureInst == VAL_FALSE) {
+							if (request_irq(
+								VENC_IRQ_ID,
+								(irq_handler_t)video_intr_dlr2,
+								IRQF_TRIGGER_LOW,
+								VCODEC_DEVNAME, NULL) < 0)
+								pr_debug("[VCODEC_LOCKHW] ENC [MFV_DEBUG][ERROR] error to request enc irq\n");
+							else
+								pr_debug("[VCODEC_LOCKHW] ENC [MFV_DEBUG] success to request enc irq\n");
+						}
+#else
 						enable_irq(VENC_IRQ_ID);
+#endif
 					}
 				}
 			} else { /* someone use HW, and check timeout value */
@@ -1573,8 +1605,17 @@ static long vcodec_unlockhw(unsigned long arg)
 			}
 			mutex_unlock(&VdecDVFSLock);
 #endif
+#if defined(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT) && \
+	defined(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)	/* Morris Yang moved to TEE */
+			if (rHWLock.bSecureInst == VAL_FALSE) {
+				/* disable_irq(VDEC_IRQ_ID); */
+
+				free_irq(VDEC_IRQ_ID, NULL);
+			}
+#else
 			if (rHWLock.bSecureInst == VAL_FALSE)
 				disable_irq(VDEC_IRQ_ID);
+#endif
 
 			/* TODO: check if turning power off is ok */
 #ifdef CONFIG_PM
@@ -1639,7 +1680,16 @@ static long vcodec_unlockhw(unsigned long arg)
 					VAL_DRIVER_TYPE_H264_ENC ||
 				rHWLock.eDriverType ==
 					VAL_DRIVER_TYPE_HEVC_ENC) {
+#if defined(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT) && \
+	defined(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)	/* Morris Yang moved to TEE */
+				if (rHWLock.bSecureInst == VAL_FALSE) {
+					/* disable_irq(VENC_IRQ_ID); */
+
+					free_irq(VENC_IRQ_ID, NULL);
+				}
+#else
 				disable_irq(VENC_IRQ_ID);
+#endif
 				/* turn venc power off */
 #ifdef CONFIG_PM
 				pm_runtime_put_sync(vcodec_device2);
@@ -2944,7 +2994,13 @@ static int vcodec_release(struct inode *inode, struct file *file)
 				vdec_power_off();
 #endif
 #endif
+#if defined(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT) && \
+	defined(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)
+				if (irq_has_action(VDEC_IRQ_ID))
+					free_irq(VDEC_IRQ_ID, NULL);
+#else
 				disable_irq(VDEC_IRQ_ID);
+#endif
 			}
 		}
 
@@ -2974,7 +3030,13 @@ static int vcodec_release(struct inode *inode, struct file *file)
 				venc_power_off();
 #endif
 #endif
+#if defined(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT) && \
+	defined(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)
+				if (irq_has_action(VENC_IRQ_ID))
+					free_irq(VENC_IRQ_ID, NULL);
+#else
 				disable_irq(VENC_IRQ_ID);
+#endif
 			}
 		}
 		grVcodecEncHWLock.pvHandle = 0;
@@ -3289,7 +3351,9 @@ static int vcodec_probe(struct platform_device *dev)
 	pm_runtime_enable(vcodec_device);
 	pm_runtime_enable(vcodec_device2);
 #endif
-
+#if defined(CONFIG_MTK_IN_HOUSE_TEE_SUPPORT) && \
+	defined(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)
+#else
 	if (request_irq(VDEC_IRQ_ID,
 		(irq_handler_t)video_intr_dlr,
 		IRQF_TRIGGER_LOW, VCODEC_DEVNAME, NULL) < 0)
@@ -3307,6 +3371,7 @@ static int vcodec_probe(struct platform_device *dev)
 
 	disable_irq(VDEC_IRQ_ID);
 	disable_irq(VENC_IRQ_ID);
+#endif
 
 	clk_MT_CG_VDEC = devm_clk_get(&dev->dev, "MT_CG_VDEC");
 	if (IS_ERR(clk_MT_CG_VDEC)) {
