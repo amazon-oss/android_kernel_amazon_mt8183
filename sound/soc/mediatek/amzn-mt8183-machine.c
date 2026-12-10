@@ -630,10 +630,17 @@ static struct snd_soc_dai_link mt_soc_dai_common[] = {
 #ifdef CONFIG_SND_SOC_MTK_BTCVSD
 static struct snd_soc_dai_link mt_soc_btcvsd_dai[] = {
 	{
-		.name = "BTCVSD",
-		.stream_name = "BTCVSD",
-		.cpu_dai_name   = MT_SOC_BTCVSD_DAI_NAME,
-		.codec_dai_name = MT_SOC_CODEC_BTCVSD_DAI_NAME,
+		.name = "BTCVSD_RX",
+		.stream_name = MT_SOC_BTCVSD_CAPTURE_STREAM_NAME,
+		.cpu_dai_name   = MT_SOC_BTCVSD_RX_DAI_NAME,
+		.codec_dai_name = MT_SOC_CODEC_BTCVSD_RX_DAI_NAME,
+		.codec_name = MT_SOC_CODEC_DUMMY_NAME,
+	},
+	{
+		.name = "BTCVSD_TX",
+		.stream_name = MT_SOC_BTCVSD_PLAYBACK_STREAM_NAME,
+		.cpu_dai_name   = MT_SOC_BTCVSD_TX_DAI_NAME,
+		.codec_dai_name = MT_SOC_CODEC_BTCVSD_TX_DAI_NAME,
 		.codec_name = MT_SOC_CODEC_DUMMY_NAME,
 	},
 };
@@ -792,6 +799,7 @@ static int mt_soc_snd_probe(struct platform_device *pdev)
 		return -EINVAL;
 	}
 	mt_soc_btcvsd_dai[0].platform_of_node = btcvsd_node;
+	mt_soc_btcvsd_dai[1].platform_of_node = btcvsd_node;
 
 	memcpy(mt_soc_dai_component + daiLinkNum,
 	mt_soc_btcvsd_dai, sizeof(mt_soc_btcvsd_dai));
