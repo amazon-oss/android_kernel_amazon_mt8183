@@ -192,6 +192,7 @@ struct fts_ts_data {
     struct pinctrl_state    *spi_active;
     struct dentry *debug_dir_touchscreen;
     bool gesture_filter;
+    int gesture_mode_delayed; /* -1: none, 0: disable, 1: enable */
 };
 
 /*****************************************************************************

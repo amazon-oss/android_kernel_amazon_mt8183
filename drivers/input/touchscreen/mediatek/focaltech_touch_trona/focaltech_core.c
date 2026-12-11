@@ -1373,6 +1373,7 @@ static int fts_ts_probe(struct i2c_client *client, const struct i2c_device_id *i
 	ts_data->log_level = 1;
 	ts_data->fw_is_running = 0;
 	ts_data->gesture_filter = true;
+	ts_data->gesture_mode_delayed = -1;
 	i2c_set_clientdata(client, ts_data);
 
 	ret = fts_ts_probe_entry(ts_data);
@@ -1567,7 +1568,15 @@ void tpd_resume(struct device *dev)
 	}
 
 	ts_data->suspended = false;
+
+	mutex_lock(&ts_data->input_dev->mutex);
+	if (ts_data->gesture_mode_delayed >= 0) {
+		ts_data->gesture_mode = ts_data->gesture_mode_delayed;
+		ts_data->gesture_mode_delayed = -1;
+		FTS_INFO("set gesture mode to %d", ts_data->gesture_mode);
+	}
 	ts_data->gesture_filter = true;
+	mutex_unlock(&ts_data->input_dev->mutex);
 	FTS_FUNC_EXIT();
 }
 

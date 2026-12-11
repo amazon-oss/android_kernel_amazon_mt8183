@@ -135,9 +135,13 @@ static ssize_t fts_gesture_store(
 
 	mutex_lock(&ts_data->input_dev->mutex);
 	if (!ts_data->gesture_filter) {
-		FTS_ERROR("cannot switch gesture mode during suspend");
+		if (FTS_SYSFS_ECHO_ON(buf) || FTS_SYSFS_ECHO_OFF(buf)) {
+			ts_data->gesture_mode_delayed = FTS_SYSFS_ECHO_ON(buf);
+			FTS_INFO("in suspend, delay gesture mode %d to resume",
+				 ts_data->gesture_mode_delayed);
+		}
 		mutex_unlock(&ts_data->input_dev->mutex);
-		return -EINVAL;
+		return count;
 	}
 	if (FTS_SYSFS_ECHO_ON(buf)) {
 		FTS_DEBUG("enable gesture");
