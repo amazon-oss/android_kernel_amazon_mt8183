@@ -1416,6 +1416,20 @@ static const struct snd_kcontrol_new mtk_btcvsd_snd_controls[] = {
 	SND_SOC_BYTES_TLV("BTCVSD Tx Timestamp",
 			  sizeof(struct mtk_btcvsd_snd_time_buffer_info),
 			  btcvsd_tx_timestamp_get, NULL),
+	SOC_ENUM_EXT("btcvsd_band", btcvsd_enum[0],
+		     btcvsd_band_get, btcvsd_band_set),
+	SOC_SINGLE_BOOL_EXT("btcvsd_rx_irq_received", 0,
+			    btcvsd_rx_irq_received_get, NULL),
+	SOC_SINGLE_BOOL_EXT("btcvsd_rx_timeout", 0,
+			    btcvsd_rx_timeout_get, NULL),
+	SOC_SINGLE_BOOL_EXT("btcvsd_tx_timeout", 0,
+			    btcvsd_tx_timeout_get, NULL),
+	SND_SOC_BYTES_TLV("btcvsd_rx_timestamp",
+			  sizeof(struct mtk_btcvsd_snd_time_buffer_info),
+			  btcvsd_rx_timestamp_get, NULL),
+	SND_SOC_BYTES_TLV("btcvsd_tx_timestamp",
+			  sizeof(struct mtk_btcvsd_snd_time_buffer_info),
+			  btcvsd_tx_timestamp_get, NULL),
 };
 
 static int mtk_btcvsd_snd_component_probe(struct snd_soc_component *component)
