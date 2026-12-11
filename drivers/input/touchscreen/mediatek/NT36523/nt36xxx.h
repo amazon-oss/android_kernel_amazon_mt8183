@@ -161,6 +161,7 @@ struct nvt_ts_data {
 	bool irq_enabled;
 #if WAKEUP_GESTURE
 	bool gesture_switch;
+	int8_t gesture_switch_delayed; /* -1: none, 0: disable, 1: enable */
 #endif
 	uint8_t cascade;
 	bool pen_support;

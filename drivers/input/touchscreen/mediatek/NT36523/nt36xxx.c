@@ -611,29 +611,28 @@ static ssize_t nvt_gesture_wakeup_store(struct device *dev,
 			const char *buf, size_t count)
 {
 	ssize_t ret = count;
+	bool enable;
 	NVT_LOG("current ts->gesture_switch=%d\n", ts->gesture_switch);
+
+	if (strncmp(buf, "1", 1) == 0) {
+		enable = true;
+	} else if (strncmp(buf, "0", 1) == 0) {
+		enable = false;
+	} else {
+		NVT_LOG("invalid input \"%s\"!\n", buf);
+		return -EINVAL;
+	}
 
 	if (mutex_lock_interruptible(&ts->lock)) {
 		return -ERESTARTSYS;
 	}
 	if (ts->TouchIsAwake) {
-		if (strncmp(buf, "1", 1) == 0) {
-			ts->gesture_switch = true;
-			NVT_LOG("set ts->gesture_switch to %d\n", ts->gesture_switch);
-		} else if (strncmp(buf, "0", 1) == 0) {
-			ts->gesture_switch = false;
-			NVT_LOG("set ts->gesture_switch to %d\n", ts->gesture_switch);
-		} else {
-			NVT_LOG("invalid input \"%s\"!\n", buf);
-			ret = -EINVAL;
-			goto err_exit;
-		}
+		ts->gesture_switch = enable;
+		NVT_LOG("set ts->gesture_switch to %d\n", ts->gesture_switch);
 	} else {
-		NVT_LOG("gesture switch should only be changed during wake up\n");
-		ret = -EINVAL;
-		goto err_exit;
+		ts->gesture_switch_delayed = enable;
+		NVT_LOG("in suspend, delay gesture switch %d to resume\n", enable);
 	}
-err_exit:
 	mutex_unlock(&ts->lock);
 	return ret;
 }
@@ -1777,6 +1776,7 @@ static int32_t nvt_ts_probe(struct i2c_client *client, const struct i2c_device_i
 
 #if WAKEUP_GESTURE
 	ts->gesture_switch = false;
+	ts->gesture_switch_delayed = -1;
 	device_init_wakeup(&ts->input_dev->dev, 1);
 #endif
 
@@ -2260,6 +2260,14 @@ static int32_t nvt_ts_resume(struct device *dev)
 	queue_delayed_work(nvt_esd_check_wq, &nvt_esd_check_work,
 			msecs_to_jiffies(NVT_TOUCH_ESD_CHECK_PERIOD));
 #endif /* #if NVT_TOUCH_ESD_PROTECT */
+
+#if WAKEUP_GESTURE
+	if (ts->gesture_switch_delayed >= 0) {
+		ts->gesture_switch = ts->gesture_switch_delayed;
+		ts->gesture_switch_delayed = -1;
+		NVT_LOG("set ts->gesture_switch to %d\n", ts->gesture_switch);
+	}
+#endif
 
 	ts->TouchIsAwake = 1;
 
