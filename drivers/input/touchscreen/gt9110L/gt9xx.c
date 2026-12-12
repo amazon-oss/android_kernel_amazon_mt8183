@@ -1553,6 +1553,7 @@ static ssize_t gtp_gesture_wakeup_store(struct device *dev,
 		err = -EINVAL;
 		goto failed;
 	}
+	gesture_wakeup_delayed = -1;
 	mutex_unlock(&data->lock);
 	return count;
 failed:
